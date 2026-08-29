@@ -10,10 +10,10 @@ const VARSAYILAN_ICERIK = {
     ad:        'Selçuk Kahveci',
     unvan:     'Düğün Fotoğrafçısı',
     slogan:    'Bir günün değil, bir ömrün hikâyesi',
-    telefon:   '',
-    email:     '',
-    instagram: '',
-    sehir:     '',
+    telefon:   '05424566976',
+    email:     'kahveciselcuk@gmail.com',
+    instagram: '@selcukkahveci_',
+    sehir:     'Samsun',
     adres:     ''
   },
 
@@ -26,7 +26,7 @@ const VARSAYILAN_ICERIK = {
 
   hakkimda: {
     baslik: 'Merhaba',
-    metin:  'On yılı aşkın süredir düğün fotoğrafçılığı yapıyorum. Poz verdirmek yerine anı beklemeyi, kurmak yerine yakalamayı seviyorum.\n\nDüğün günü sizin gününüz — benim işim geri planda kalıp, yıllar sonra baktığınızda "işte tam da böyleydi" dedirtecek kareleri toplamak.\n\nHer çift farklıdır. Çekimden önce mutlaka tanışır, ne istediğinizi uzun uzun konuşuruz.',
+    metin:  'Samsun ve çevresinde düğün fotoğrafçılığı yapıyorum. Poz verdirmek yerine anı beklemeyi, kurmak yerine yakalamayı seviyorum.\n\nDüğün günü sizin gününüz — benim işim geri planda kalıp, yıllar sonra baktığınızda "işte tam da böyleydi" dedirtecek kareleri toplamak.\n\nHer çift farklıdır. Çekimden önce mutlaka tanışır, ne istediğinizi uzun uzun konuşuruz.',
     foto:   ''
   },
 

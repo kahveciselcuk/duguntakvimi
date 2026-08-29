@@ -28,6 +28,6 @@ const FIREBASE_AYAR = {
    false → giriş yok, herkes veriyi okur/yazar (kuralları açık bırakırsan) */
 const FIREBASE_GIRIS_ZORUNLU = true;
 
-/* Veritabanı kök yolu — birden fazla stüdyo/ekip aynı projede
+/* Veritabanı kök yolu — birden fazla ekip aynı projede
    çalışacaksa burayı değiştirerek veriyi ayırabilirsin. */
 const VERI_KOK = "duguntakvimi";

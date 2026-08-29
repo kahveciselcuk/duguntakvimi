@@ -490,7 +490,7 @@ const Takvim = {
         { ad: 'tarih', etiket: 'Tarih', tip: 'tarih', yarim: true, zorunlu: true },
         { ad: 'saat',  etiket: 'Saat', tip: 'saat', yarim: true },
         { ad: 'musteriId', etiket: 'Müşteri (isteğe bağlı)', tip: 'secim', secenekler: musteriler, bosMetin: 'Müşteri seçilmedi' },
-        { ad: 'yer',   etiket: 'Yer', tip: 'metin', placeholder: 'Örn. Stüdyo' },
+        { ad: 'yer',   etiket: 'Yer', tip: 'metin', placeholder: 'Örn. kafe, ofis, çiftin evi' },
         { ad: 'not',   etiket: 'Not', tip: 'alan' }
       ],
       sil: r ? () => {} : null,

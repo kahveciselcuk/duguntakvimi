@@ -32,7 +32,7 @@ const Bildirim = {
     } catch (e) { console.warn('E-posta gönderilemedi:', e); return false; }
   },
 
-  /** Randevu onaylandığında müşteriye ve stüdyoya bildirim */
+  /** Randevu onaylandığında bildirim */
   async onayGonder(m, e) {
     if (!this.ayarliMi()) return { musteri: false, studyo: false };
 
@@ -89,7 +89,7 @@ const Bildirim = {
       sonuc.studyo = await this.gonder({
         ...ortak,
         alici: studyoAdresi,
-        alici_adi: 'Stüdyo',
+        alici_adi: Icerik.al().studyo.ad,
         konu: `Randevu onaylandı — ${Hesap.adKisa(m)} · ${tarihYaz(e.tarih)}`,
         mesaj: [
           `${Hesap.ad(m)} çiftinin randevusu onaylandı.`, '',
@@ -116,7 +116,7 @@ const Bildirim = {
     const cift = [t.gelinAd, t.damatAd].filter(Boolean).join(' & ') || '—';
     return this.gonder({
       alici:   (EPOSTA_AYAR.studyoEpostasi || '').trim(),
-      alici_adi: 'Stüdyo',
+      alici_adi: Icerik.al().studyo.ad,
       konu:    `Yeni randevu talebi — ${cift}`,
       gelin:   t.gelinAd || '—',
       damat:   t.damatAd || '—',
