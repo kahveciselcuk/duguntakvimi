@@ -30,7 +30,7 @@ Veriler o tarayıcının hafızasında (localStorage) tutulur.
 Telefonda test etmek için bilgisayarda bir yerel sunucu başlat:
 
 ```bash
-cd ~/Desktop/fikir/duguntakvimi
+cd ~/Desktop/duguntakvimi
 python3 -m http.server 8080
 ```
 
@@ -42,19 +42,19 @@ Sonra telefondan `http://<bilgisayarın-IP-adresi>:8080` adresine gir.
 ## 2. GitHub'da yayınlamak (ücretsiz)
 
 ```bash
-cd ~/Desktop/fikir/duguntakvimi
+cd ~/Desktop/duguntakvimi
 git init
 git add .
 git commit -m "İlk sürüm"
 git branch -M main
-git remote add origin https://github.com/KULLANICI-ADIN/duguntakvimi.git
+git remote add origin https://github.com/kahveciselcuk/duguntakvimi.git
 git push -u origin main
 ```
 
 Sonra GitHub'da: **Settings → Pages → Source: `main` / `(root)` → Save**
 
 Bir iki dakika içinde adres hazır olur:
-`https://KULLANICI-ADIN.github.io/duguntakvimi/`
+`https://kahveciselcuk.github.io/duguntakvimi/`
 
 > ⚠️ Depo **public** ise adresi bilen herkes sayfayı açabilir.
 > Verileri koruyan şey Firebase kurallarıdır (aşağıya bak) — PIN kilidi
@@ -111,7 +111,7 @@ Hosting'e sadece bu klasörün içeriğini (`index.html`, `css/`, `js/`, `assets
 
 GitHub Pages'te kendi domain'ini kullanmak istersen:
 **Settings → Pages → Custom domain** kısmına yaz, domain sağlayıcında
-`CNAME` kaydını `KULLANICI-ADIN.github.io` olarak ayarla.
+`CNAME` kaydını `kahveciselcuk.github.io` olarak ayarla.
 
 ---
 
@@ -148,7 +148,7 @@ duguntakvimi/
 Kodda değişiklik yaptıktan sonra bozulan bir şey var mı diye bakmak için:
 
 ```bash
-cd ~/Desktop/fikir/duguntakvimi/test
+cd ~/Desktop/duguntakvimi/test
 npm install jsdom
 node duman-testi.js
 ```
@@ -161,3 +161,30 @@ node duman-testi.js
 
 `sw.js` içindeki `const SURUM = 'kare-v1'` satırındaki numarayı artır
 (`kare-v2`, `kare-v3`…). Yoksa telefonlar eski sürümü göstermeye devam eder.
+
+---
+
+## Günlük kullanım — değişikliği yayına almak
+
+Klasör: **`~/Desktop/duguntakvimi`**
+Site:   **https://kahveciselcuk.github.io/duguntakvimi/**
+
+Dosyalarda bir şey değiştirdikten sonra klasördeki
+**`yayinla.command`** dosyasına **çift tıkla**. Gerisini kendi yapar:
+
+1. Değişen dosyaları listeler
+2. `sw.js` sürüm numarasını otomatik artırır (telefonlar yeniyi görsün diye)
+3. Ne değiştiğini sorar — boş geçebilirsin
+4. GitHub'a gönderir
+
+1-2 dakika sonra site güncellenir.
+
+> macOS ilk açılışta "geliştirici doğrulanamadı" derse: dosyaya **sağ tıkla → Aç**
+> de, bir kere onayla; sonraki seferler çift tıklamak yeter.
+
+Komut satırını tercih edersen:
+
+```bash
+cd ~/Desktop/duguntakvimi
+git add -A && git commit -m "ne değişti" && git push
+```
