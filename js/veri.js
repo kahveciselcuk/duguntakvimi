@@ -81,6 +81,11 @@ const Veri = {
     }
   },
 
+  /** Bir koleksiyon kümesindeki toplam kayıt sayısı */
+  kayitSayisi(kaynak) {
+    return KOLEKSIYONLAR.reduce((t, k) => t + Object.keys((kaynak || {})[k] || {}).length, 0);
+  },
+
   async bulutuBagla() {
     const kok = this.db.ref(VERI_KOK);
 
@@ -92,6 +97,26 @@ const Veri = {
         this.yayinla();
       }
     });
+
+    /* İlk bağlantı: bulut boş ama cihazda kayıt varsa, yerel veriyi
+       silmek yerine buluta taşı. (Buluta geçmeden önce girilen
+       kayıtların kaybolmasını önler.) */
+    const yerelAdet = this.kayitSayisi(this.d);
+    if (yerelAdet > 0) {
+      try {
+        const ilkBakis = await kok.once('value');
+        if (this.kayitSayisi(ilkBakis.val() || {}) === 0) {
+          const tasinacak = {};
+          KOLEKSIYONLAR.forEach(k => { if (Object.keys(this.d[k] || {}).length) tasinacak[k] = this.d[k]; });
+          await kok.update(tasinacak);
+          if (typeof Arayuz !== 'undefined') {
+            Arayuz.bildir(`${yerelAdet} kayıt buluta taşındı`, 'basari', 4000);
+          }
+        }
+      } catch (e) {
+        console.warn('Yerel veri buluta taşınamadı:', e);
+      }
+    }
 
     // İlk yükleme + canlı senkron
     await new Promise((coz, red) => {

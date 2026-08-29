@@ -11,13 +11,14 @@
    ═══════════════════════════════════════════════════════════ */
 
 const FIREBASE_AYAR = {
-  apiKey:            "",
-  authDomain:        "",
-  databaseURL:       "",   // https://xxx-default-rtdb.firebaseio.com
-  projectId:         "",
-  storageBucket:     "",
-  messagingSenderId: "",
-  appId:             ""
+  apiKey:            "AIzaSyBxBQMzcYONN9FdVxlDnFg_7kSrIFOios4",
+  authDomain:        "dugun-takip-uygulamasi.firebaseapp.com",
+  databaseURL:       "https://dugun-takip-uygulamasi-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId:         "dugun-takip-uygulamasi",
+  storageBucket:     "dugun-takip-uygulamasi.firebasestorage.app",
+  messagingSenderId: "92733903603",
+  appId:             "1:92733903603:web:3d32422fd8460a995add86",
+  measurementId:     "G-51ECQT4V65"
 };
 
 /* Firebase'de e-posta/şifre girişi zorunlu olsun mu?
