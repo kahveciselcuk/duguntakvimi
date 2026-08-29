@@ -6,7 +6,7 @@
 const FIREBASE_KURALLARI = "{\n  \"rules\": {\n    \"duguntakvimi\": {\n      \".read\": \"auth != null && auth.token.firebase.sign_in_provider == 'password'\",\n      \".write\": \"auth != null && auth.token.firebase.sign_in_provider == 'password'\",\n      \"genel\": {\n        \".read\": true\n      },\n      \"talepler\": {\n        \"$talep\": {\n          \".write\": \"auth != null && !data.exists() && newData.exists()\",\n          \".validate\": \"newData.hasChildren(['gelinAd','telefon','tarih']) && newData.child('gelinAd').isString() && newData.child('gelinAd').val().length <= 80 && newData.child('telefon').isString() && newData.child('telefon').val().length <= 30 && newData.child('tarih').isString() && newData.child('tarih').val().length == 10 && newData.child('durum').val() == 'yeni' && (!newData.hasChild('damatAd') || newData.child('damatAd').val().length <= 80) && (!newData.hasChild('email') || newData.child('email').val().length <= 120) && (!newData.hasChild('salon') || newData.child('salon').val().length <= 120) && (!newData.hasChild('paket') || newData.child('paket').val().length <= 80) && (!newData.hasChild('not') || newData.child('not').val().length <= 1000)\"\n        }\n      }\n    }\n  }\n}";
 
 const Ayarlar = {
-  varsayilan: { tema: 'koyu', pin: '', pinAcik: false, studyo: '' },
+  varsayilan: { tema: 'acik', pin: '', pinAcik: false, studyo: '' },
 
   oku() {
     try {
@@ -23,7 +23,7 @@ const Ayarlar = {
   temaUygula(tema) {
     document.documentElement.dataset.tema = tema;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', tema === 'acik' ? '#f7f5f2' : '#0e0e12');
+    if (meta) meta.setAttribute('content', tema === 'koyu' ? '#131315' : '#f8f7f4');
   },
 
   /* ═══════════ GÖRÜNÜM ═══════════ */

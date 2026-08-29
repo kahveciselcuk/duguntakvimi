@@ -34,82 +34,187 @@ const Takvim = {
 
   /* ═══════════ GÖRÜNÜM ═══════════ */
 
+  gorunum: 'ay',   // ay | hafta | liste
+
   ciz() {
     this.hazirla();
     const kok = $('#g-takvim');
-
-    const ilkGun = new Date(this.yil, this.ay, 1);
-    const gunSayisi = new Date(this.yil, this.ay + 1, 0).getDate();
-    // Pazartesi = 0 olacak şekilde kaydır
-    const bosluk = (ilkGun.getDay() + 6) % 7;
-    const oncekiAyGun = new Date(this.yil, this.ay, 0).getDate();
-
-    let hucreler = '';
-
-    // Önceki ayın son günleri
-    for (let i = bosluk - 1; i >= 0; i--) {
-      hucreler += `<div class="tk-hucre disay">${oncekiAyGun - i}</div>`;
-    }
-
-    // Bu ay
-    for (let g = 1; g <= gunSayisi; g++) {
-      const iso = `${this.yil}-${String(this.ay + 1).padStart(2, '0')}-${String(g).padStart(2, '0')}`;
-      const et = Hesap.gununEtkinlikleri(iso);
-      const rn = Hesap.gununRandevulari(iso);
-      const haftaSonu = [0, 6].includes(new Date(this.yil, this.ay, g).getDay());
-
-      const noktalar = [
-        ...et.slice(0, 3).map(e => `<span class="tk-nokta" style="background:${etkinlikTipi(e.tip).renk}"></span>`),
-        ...(et.length ? [] : rn.slice(0, 2).map(() => `<span class="tk-nokta" style="background:var(--metin-3)"></span>`))
-      ].join('');
-
-      const kapali = Veri.gunKapali(iso);
-      const sinif = [
-        'tk-hucre',
-        iso === bugunIso() ? 'bugun' : '',
-        iso === this.secili ? 'secili' : '',
-        haftaSonu ? 'hafta-sonu' : ''
-      ].filter(Boolean).join(' ');
-
-      const kapaliIsaret = kapali
-        ? `<span class="tk-nokta" style="background:var(--metin-3)"></span>` : '';
-
-      hucreler += `<button class="${sinif}" data-gun="${iso}"
-          ${kapali ? 'style="background:var(--yuzey-3);opacity:.7"' : ''}>
-        <span ${kapali ? 'style="text-decoration:line-through"' : ''}>${g}</span>
-        <span class="tk-noktalar">${noktalar || kapaliIsaret}${et.length > 3 ? '<span class="tk-fazla">+</span>' : ''}</span>
-      </button>`;
-    }
-
-    // Sonraki ay dolgusu
-    const kalan = (7 - ((bosluk + gunSayisi) % 7)) % 7;
-    for (let i = 1; i <= kalan; i++) hucreler += `<div class="tk-hucre disay">${i}</div>`;
-
     const bugunAyda = new Date().getFullYear() === this.yil && new Date().getMonth() === this.ay;
+
+    const ust = `
+      <div class="takvim-bas">
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+          <div class="takvim-ay">${AYLAR[this.ay]} ${this.yil}</div>
+          <div class="segment">
+            <button data-g="ay"    class="${this.gorunum === 'ay' ? 'aktif' : ''}">Ay</button>
+            <button data-g="hafta" class="${this.gorunum === 'hafta' ? 'aktif' : ''}">Hafta</button>
+            <button data-g="liste" class="${this.gorunum === 'liste' ? 'aktif' : ''}">Liste</button>
+          </div>
+        </div>
+        <div class="takvim-nav">
+          ${!bugunAyda ? `<button id="tkBugun" style="width:auto;padding:0 12px;font-size:13px;font-weight:500">Bugün</button>` : ''}
+          <button id="tkGeri" aria-label="Önceki ay">${ikon('geri','ikon-s')}</button>
+          <button id="tkIleri" aria-label="Sonraki ay">${ikon('ileri','ikon-s')}</button>
+          <button class="btn btn-hayalet btn-s" id="tkKontrol" style="margin-left:8px">
+            ${ikon('ara','ikon-s')} Tarih müsait mi?</button>
+        </div>
+      </div>`;
+
+    let govde = '';
+    if (this.gorunum === 'ay')         govde = this.ayHtml();
+    else if (this.gorunum === 'hafta') govde = this.haftaHtml();
+    else                               govde = this.listeHtml();
 
     kok.innerHTML = `
       <div class="sayfa">
-        <div class="takvim-bas">
-          <div class="takvim-ay">${AYLAR[this.ay]} ${this.yil}</div>
-          <div class="takvim-nav">
-            ${!bugunAyda ? `<button id="tkBugun" style="width:auto;padding:0 12px;font-size:13px;font-weight:500;border-radius:16px">Bugün</button>` : ''}
-            <button id="tkGeri" aria-label="Önceki ay">${ikon('geri','ikon-s')}</button>
-            <button id="tkIleri" aria-label="Sonraki ay">${ikon('ileri','ikon-s')}</button>
-          </div>
+        ${ust}
+        <div class="iki-sutun">
+          <div>${govde}</div>
+          <div id="tkGunDetay">${this.gorunum === 'liste' ? '' : this.gunDetayHtml(this.secili)}</div>
         </div>
-
-        <div class="takvim-gunler">${GUNLER_KISA.map(g => `<span>${g}</span>`).join('')}</div>
-        <div class="takvim-izgara">${hucreler}</div>
-
-        <button class="btn btn-hayalet btn-tam btn-s" id="tkKontrol" style="margin-top:16px">
-          ${ikon('ara','ikon-s')} Tarih müsait mi? — hızlı kontrol
-        </button>
-
-        <div id="tkGunDetay">${this.gunDetayHtml(this.secili)}</div>
       </div>
       <button class="fab" id="tkFab" aria-label="Ekle">${ikon('arti')}</button>`;
 
     this.olaylar(kok);
+  },
+
+  /* ── Ay görünümü ── */
+  ayHtml() {
+    const ilkGun = new Date(this.yil, this.ay, 1);
+    const gunSayisi = new Date(this.yil, this.ay + 1, 0).getDate();
+    const bosluk = (ilkGun.getDay() + 6) % 7;
+    const oncekiAyGun = new Date(this.yil, this.ay, 0).getDate();
+
+    let hucreler = '';
+    for (let i = bosluk - 1; i >= 0; i--) hucreler += `<div class="tk-hucre disay">${oncekiAyGun - i}</div>`;
+
+    for (let g = 1; g <= gunSayisi; g++) {
+      const iso = `${this.yil}-${String(this.ay + 1).padStart(2, '0')}-${String(g).padStart(2, '0')}`;
+      const et = Hesap.gununEtkinlikleri(iso);
+      const rn = Hesap.gununRandevulari(iso);
+      const kapali = Veri.gunKapali(iso);
+      const haftaSonu = [0, 6].includes(new Date(this.yil, this.ay, g).getDay());
+
+      const noktalar = et.slice(0, 3).map(e =>
+        `<span class="tk-nokta" style="background:${etkinlikTipi(e.tip).renk}"></span>`).join('')
+        || (rn.length ? `<span class="tk-nokta" style="background:var(--metin-3)"></span>` : '')
+        || (kapali ? `<span class="tk-nokta" style="background:var(--metin-3)"></span>` : '');
+
+      const etiketler = et.slice(0, 2).map(e => {
+        const t = etkinlikTipi(e.tip);
+        const m = Veri.al('musteriler', e.musteriId);
+        return `<span class="tk-etiket" style="background:${t.soft};color:${t.renk}">${kacis(m ? Hesap.adKisa(m) : t.ad)}</span>`;
+      }).join('');
+
+      const sinif = ['tk-hucre',
+        iso === bugunIso() ? 'bugun' : '',
+        iso === this.secili ? 'secili' : '',
+        haftaSonu ? 'hafta-sonu' : '',
+        kapali ? 'kapali-gun' : ''].filter(Boolean).join(' ');
+
+      hucreler += `<button class="${sinif}" data-gun="${iso}" aria-label="${g} ${AYLAR[this.ay]}">
+        <span ${kapali ? 'style="text-decoration:line-through;opacity:.65"' : ''}>${g}</span>
+        <span class="tk-noktalar">${noktalar}${et.length > 3 ? '<span class="tk-fazla">+</span>' : ''}</span>
+        ${etiketler}
+      </button>`;
+    }
+
+    const kalan = (7 - ((bosluk + gunSayisi) % 7)) % 7;
+    for (let i = 1; i <= kalan; i++) hucreler += `<div class="tk-hucre disay">${i}</div>`;
+
+    return `<div class="takvim-kart">
+      <div class="takvim-gunler">${GUNLER_KISA.map(g => `<span>${g}</span>`).join('')}</div>
+      <div class="takvim-izgara">${hucreler}</div>
+    </div>`;
+  },
+
+  /* ── Hafta görünümü ── */
+  haftaHtml() {
+    const secili = tarihCoz(this.secili) || new Date();
+    const pazartesi = new Date(secili);
+    pazartesi.setDate(secili.getDate() - ((secili.getDay() + 6) % 7));
+
+    const gunler = Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(pazartesi);
+      d.setDate(pazartesi.getDate() + i);
+      return isoTarih(d);
+    });
+
+    return `<div class="hafta-izgara">
+      ${gunler.map((iso, i) => {
+        const d = tarihCoz(iso);
+        const et = Hesap.gununEtkinlikleri(iso);
+        const rn = Hesap.gununRandevulari(iso);
+        const kapali = Veri.gunKapali(iso);
+        return `<div class="hafta-gun ${iso === bugunIso() ? 'bugun' : ''}" data-gun="${iso}">
+          <div class="hafta-gun-bas">${GUNLER_KISA[i]}</div>
+          <div class="hafta-gun-no">${d.getDate()}</div>
+          ${kapali ? '<div class="mini sonuk-2" style="margin-bottom:4px">Kapalı</div>' : ''}
+          ${et.map(e => {
+            const t = etkinlikTipi(e.tip);
+            const m = Veri.al('musteriler', e.musteriId);
+            return `<button class="hafta-oge" data-etkinlik="${e.id}"
+              style="background:${t.soft};color:${t.renk};border-color:${t.renk}">
+              ${e.saat ? `<b>${kacis(saatYaz(e.saat))}</b> ` : ''}${kacis(m ? Hesap.adKisa(m) : t.ad)}</button>`;
+          }).join('')}
+          ${rn.map(r => `<button class="hafta-oge" data-randevu="${r.id}"
+              style="background:var(--yuzey-2);color:var(--metin-2);border-color:var(--cizgi-kuvvet)">
+              ${r.saat ? `<b>${kacis(saatYaz(r.saat))}</b> ` : ''}${kacis(kirp(r.tip || 'Randevu', 14))}</button>`).join('')}
+        </div>`;
+      }).join('')}
+    </div>`;
+  },
+
+  /* ── Liste görünümü ── */
+  listeHtml() {
+    const ayBaslangic = `${this.yil}-${String(this.ay + 1).padStart(2, '0')}`;
+    const et = Hesap.tumEtkinlikler().filter(e => String(e.tarih).startsWith(ayBaslangic));
+    const rn = Veri.liste('randevular', r => String(r.tarih).startsWith(ayBaslangic));
+
+    const hepsi = [
+      ...et.map(e => ({ ...e, _t: 'etkinlik' })),
+      ...rn.map(r => ({ ...r, _t: 'randevu' }))
+    ].sort((a, b) => String(a.tarih).localeCompare(String(b.tarih)) ||
+                     String(a.saat || '').localeCompare(String(b.saat || '')));
+
+    if (!hepsi.length) {
+      return Arayuz.bosDurum({
+        ikon: 'takvim', bas: 'Bu ayda kayıt yok',
+        alt: `${AYLAR[this.ay]} ${this.yil} için planlanmış çekim veya randevu bulunmuyor.`,
+        btnMetin: 'Çekim ekle', btnId: 'listeEkle'
+      });
+    }
+
+    const gruplar = {};
+    hepsi.forEach(x => { (gruplar[x.tarih] = gruplar[x.tarih] || []).push(x); });
+
+    return Object.entries(gruplar).map(([tarih, liste]) => {
+      const d = tarihCoz(tarih);
+      return `<div class="bolum"><div class="bolum-bas">
+          ${d.getDate()} ${AYLAR[d.getMonth()]} · ${GUNLER[d.getDay()]}</div>
+          <span class="mini sonuk-2">${gunMetni(tarih)}</span></div>
+        <div class="liste">
+          ${liste.map(x => {
+            if (x._t === 'etkinlik') {
+              const t = etkinlikTipi(x.tip);
+              const m = Veri.al('musteriler', x.musteriId);
+              return `<button class="satir" data-etkinlik="${x.id}">
+                <div class="avatar avatar-s" style="background:${t.soft};color:${t.renk}">${ikon('kamera','ikon-s')}</div>
+                <div class="satir-ic">
+                  <div class="satir-bas">${kacis(m ? Hesap.ad(m) : '—')}</div>
+                  <div class="satir-alt">${kacis(t.ad)}${x.saat ? ' · ' + kacis(saatYaz(x.saat)) : ''}${x.salonAd ? ' · ' + kacis(x.salonAd) : ''}</div>
+                </div>${ikon('ileri','ikon-s satir-ok')}</button>`;
+            }
+            const m = x.musteriId ? Veri.al('musteriler', x.musteriId) : null;
+            return `<button class="satir" data-randevu="${x.id}">
+              <div class="avatar avatar-s">${ikon('saat','ikon-s')}</div>
+              <div class="satir-ic">
+                <div class="satir-bas">${kacis(x.tip || 'Randevu')}</div>
+                <div class="satir-alt">${x.saat ? kacis(saatYaz(x.saat)) + ' · ' : ''}${kacis(m ? Hesap.ad(m) : (x.yer || ''))}</div>
+              </div>${ikon('ileri','ikon-s satir-ok')}</button>`;
+          }).join('')}
+        </div>`;
+    }).join('');
   },
 
   gunDetayHtml(iso) {
@@ -118,25 +223,23 @@ const Takvim = {
     const rn = Hesap.gununRandevulari(iso);
     const d = tarihCoz(iso);
     const gunAdi = d ? GUNLER[d.getDay()] : '';
+    const kapali = Veri.gunKapali(iso);
 
     let icerik = '';
-    const kapali = Veri.gunKapali(iso);
 
     if (kapali) {
       const k = Veri.d.kapaliGunler[iso] || {};
-      icerik = `<div class="uyari uyari-sari" style="margin-top:4px">${ikon('kilit','ikon-s')}
-        <div><b>Bu günü kapattın</b>${k.sebep ? ' — ' + kacis(k.sebep) : ''}<br>
-        <span style="opacity:.85">Sitede "dolu" görünüyor, müşteri bu günü seçemiyor.</span></div></div>`;
+      icerik += `<div class="uyari uyari-sari" style="margin-bottom:8px">${ikon('kilit','ikon-s')}
+        <div><b>Bu günü kapattınız</b>${k.sebep ? ' — ' + kacis(k.sebep) : ''}<br>
+        <span style="opacity:.85">Sitede “dolu” görünür, ziyaretçi seçemez.</span></div></div>`;
     }
 
     if (!et.length && !rn.length) {
-      if (!kapali) {
-        icerik += `<div class="uyari uyari-yesil" style="margin-top:4px">${ikon('tik','ikon-s')}
-          <div>Bu tarih <b>tamamen müsait</b></div></div>`;
-      }
+      if (!kapali) icerik += `<div class="uyari uyari-yesil">${ikon('tik','ikon-s')}
+        <div>Bu tarih <b>tamamen müsait</b></div></div>`;
     } else {
       if (et.length > 1) {
-        icerik += `<div class="uyari uyari-kirmizi" style="margin-bottom:10px">${ikon('uyari','ikon-s')}
+        icerik += `<div class="uyari uyari-kirmizi" style="margin-bottom:8px">${ikon('uyari','ikon-s')}
           <div><b>Çakışma!</b> Aynı güne ${et.length} çekim düşüyor.</div></div>`;
       }
       icerik += `<div class="liste">
@@ -144,64 +247,77 @@ const Takvim = {
           const m = Veri.al('musteriler', e.musteriId);
           const t = etkinlikTipi(e.tip);
           return `<button class="satir" data-etkinlik="${e.id}">
-            <div class="avatar" style="background:${t.renk}22;color:${t.renk};width:36px;height:36px;border-radius:11px">${ikon('kamera','ikon-s')}</div>
+            <div class="avatar avatar-s" style="background:${t.soft};color:${t.renk}">${ikon('kamera','ikon-s')}</div>
             <div class="satir-ic">
               <div class="satir-bas">${kacis(m ? Hesap.ad(m) : 'Silinmiş müşteri')}</div>
               <div class="satir-alt">${kacis(t.ad)}${e.saat ? ' · ' + kacis(saatYaz(e.saat)) : ''}${e.salonAd ? ' · ' + kacis(e.salonAd) : ''}</div>
-            </div>
-            ${ikon('ileri','ikon-s satir-ok')}
-          </button>`;
+            </div>${ikon('ileri','ikon-s satir-ok')}</button>`;
         }).join('')}
         ${rn.map(r => {
           const m = r.musteriId ? Veri.al('musteriler', r.musteriId) : null;
           return `<button class="satir" data-randevu="${r.id}">
-            <div class="avatar" style="background:var(--yuzey-2);color:var(--metin-2);width:36px;height:36px;border-radius:11px">${ikon('saat','ikon-s')}</div>
+            <div class="avatar avatar-s">${ikon('saat','ikon-s')}</div>
             <div class="satir-ic">
               <div class="satir-bas">${kacis(r.tip || 'Randevu')}${r.saat ? ' · ' + kacis(saatYaz(r.saat)) : ''}</div>
               <div class="satir-alt">${m ? kacis(Hesap.ad(m)) : (r.yer ? kacis(r.yer) : 'Randevu')}</div>
-            </div>
-            ${ikon('ileri','ikon-s satir-ok')}
-          </button>`;
+            </div>${ikon('ileri','ikon-s satir-ok')}</button>`;
         }).join('')}
       </div>`;
     }
 
-    const kapatBtn = et.length
-      ? ''
-      : `<button class="btn btn-hayalet btn-s btn-tam" id="tkGunKapat" style="margin-top:10px">
-           ${ikon(kapali ? 'tik' : 'kilit','ikon-s')} ${kapali ? 'Günü tekrar aç' : 'Bu günü kapat'}</button>`;
+    const kapatBtn = et.length ? '' :
+      `<button class="btn btn-hayalet btn-s btn-tam" id="tkGunKapat" style="margin-top:10px">
+         ${ikon(kapali ? 'tik' : 'kilit','ikon-s')} ${kapali ? 'Günü tekrar aç' : 'Bu günü kapat'}</button>`;
 
-    return `${Arayuz.bolum(`${d ? d.getDate() : ''} ${AYLAR[d ? d.getMonth() : 0]} ${gunAdi}`,
-      `<button class="bolum-eylem" id="tkGunEkle">+ Ekle</button>`)}${icerik}${kapatBtn}`;
+    return `<div class="bolum"><div class="bolum-bas">${d ? d.getDate() : ''} ${AYLAR[d ? d.getMonth() : 0]} · ${gunAdi}</div>
+        <button class="bolum-eylem" id="tkGunEkle">+ Ekle</button></div>
+      ${icerik}${kapatBtn}`;
   },
 
   olaylar(kok) {
     const bagla = (s, fn) => { const e = $(s, kok); if (e) e.addEventListener('click', fn); };
 
-    bagla('#tkGeri',  () => this.ayKaydir(-1));
-    bagla('#tkIleri', () => this.ayKaydir(1));
+    $$('.segment button[data-g]', kok).forEach(b => b.addEventListener('click', () => {
+      this.gorunum = b.dataset.g; titret(); this.ciz();
+    }));
+
+    const adim = this.gorunum === 'hafta' ? 7 : 0;
+    bagla('#tkGeri',  () => this.kaydir(-1));
+    bagla('#tkIleri', () => this.kaydir(1));
     bagla('#tkBugun', () => this.bugunuGoster());
     bagla('#tkKontrol', () => this.musaitlikKontrol());
     bagla('#tkFab', () => this.ekleMenusu(this.secili));
-    bagla('#tkGunEkle', () => this.ekleMenusu(this.secili));
+    bagla('#listeEkle', () => this.ekleMenusu(this.secili));
 
-    $$('.tk-hucre[data-gun]', kok).forEach(b => b.addEventListener('click', () => {
+    $$('[data-gun]', kok).forEach(b => b.addEventListener('click', e => {
+      if (e.target.closest('[data-etkinlik],[data-randevu]')) return;
       this.secili = b.dataset.gun;
       titret(8);
-      $$('.tk-hucre', kok).forEach(x => x.classList.remove('secili'));
-      b.classList.add('secili');
-      $('#tkGunDetay', kok).innerHTML = this.gunDetayHtml(this.secili);
-      this.gunOlaylari(kok);
+      this.ciz();
     }));
 
     this.gunOlaylari(kok);
   },
 
+  kaydir(yon) {
+    if (this.gorunum === 'hafta') {
+      const d = tarihCoz(this.secili) || new Date();
+      d.setDate(d.getDate() + yon * 7);
+      this.secili = isoTarih(d);
+      this.yil = d.getFullYear();
+      this.ay = d.getMonth();
+      this.ciz();
+    } else {
+      this.ayKaydir(yon);
+    }
+  },
+
   gunOlaylari(kok) {
-    $$('#tkGunDetay [data-etkinlik]', kok).forEach(b =>
-      b.addEventListener('click', () => Etkinlik.detayAc(b.dataset.etkinlik)));
-    $$('#tkGunDetay [data-randevu]', kok).forEach(b =>
-      b.addEventListener('click', () => this.randevuFormu(Veri.al('randevular', b.dataset.randevu))));
+    $$('[data-etkinlik]', kok).forEach(b =>
+      b.addEventListener('click', e => { e.stopPropagation(); Etkinlik.detayAc(b.dataset.etkinlik); }));
+    $$('[data-randevu]', kok).forEach(b =>
+      b.addEventListener('click', e => { e.stopPropagation(); this.randevuFormu(Veri.al('randevular', b.dataset.randevu)); }));
+
     const ek = $('#tkGunEkle', kok);
     if (ek) ek.addEventListener('click', () => this.ekleMenusu(this.secili));
 
@@ -224,9 +340,9 @@ const Takvim = {
       degerler: { sebep: '' },
       alanlar: [
         { ad: '_b', tip: 'ozel',
-          html: `<p class="kucuk sonuk" style="line-height:1.55">
-            <b>${tarihYaz(iso)}</b> sitede <b>dolu</b> görünecek ve ziyaretçiler bu günü seçemeyecek.
-            Sebep sadece sana görünür.</p>` },
+          html: `<p class="kucuk sonuk" style="line-height:1.6">
+            <b>${tarihYaz(iso)}</b> web sitenizde <b>dolu</b> görünecek ve ziyaretçiler bu günü seçemeyecek.
+            Sebep yalnızca size görünür.</p>` },
         { ad: 'sebep', etiket: 'Sebep (isteğe bağlı)', tip: 'metin',
           placeholder: 'Örn. tatil, özel gün, başka iş' }
       ],

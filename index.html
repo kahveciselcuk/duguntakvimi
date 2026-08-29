@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="tr" data-tema="koyu">
+<html lang="tr" data-tema="acik">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
-<meta name="theme-color" content="#0e0e12">
+<meta name="theme-color" content="#f8f7f4">
 <meta name="description" content="Fotoğrafçılar için müşteri, çekim, kapora ve teslimat takip programı">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Düğün Takvimi">
 <title>Düğün Takvimi — Fotoğrafçı Müşteri Takip</title>
 
@@ -67,45 +67,96 @@
   <symbol id="i-bulut" viewBox="0 0 24 24"><path d="M18 10h-1.3A7 7 0 1 0 4 15.9"/><path d="M13 13v8M9 17l4 4 4-4"/></symbol>
   <symbol id="i-filtre" viewBox="0 0 24 24"><path d="M22 3H2l8 9.5V19l4 2v-8.5z"/></symbol>
   <symbol id="i-akis" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></symbol>
+  <symbol id="i-grafik" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m7 14 3-4 3 3 5-6"/></symbol>
+  <symbol id="i-is" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></symbol>
+  <symbol id="i-cikis" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
+  <symbol id="i-yukari" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></symbol>
+  <symbol id="i-asagi" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-not" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></symbol>
+  <symbol id="i-yildiz" viewBox="0 0 24 24"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.3-6.2 3.3L7 14.2l-5-4.9 6.9-1z"/></symbol>
 </svg>
 
 <!-- ═══ KİLİT EKRANI ═══ -->
 <div id="kilit" class="kilit gizli">
-  <div class="kilit-ic">
-    <div class="kilit-logo"><svg class="ikon"><use href="#i-kamera"/></svg></div>
-    <h1 class="kilit-baslik">Düğün Takvimi</h1>
-    <p class="kilit-alt">Devam etmek için PIN girin</p>
+  <div class="kilit-kart" id="kilitKart">
+    <div class="kilit-logo">
+      <svg class="ikon"><use href="#i-kamera"/></svg>
+    </div>
+    <div class="kilit-baslik">Düğün Takvimi</div>
+    <div class="kilit-unvan">Fotoğrafçı İş Yönetim Sistemi</div>
+    <p class="kilit-yonerge" id="kilitYonerge">Devam etmek için PIN kodunuzu girin.</p>
     <div class="pin-noktalar" id="pinNoktalar"></div>
-    <div class="pin-hata" id="pinHata"></div>
+    <div class="pin-hata" id="pinHata" role="alert" aria-live="polite"></div>
+    <button class="btn btn-ana btn-tam btn-l" id="pinGiris" style="margin-bottom:18px">Giriş Yap</button>
     <div class="tuslar" id="pinTuslar"></div>
+    <p class="kilit-dipnot">Randevularınız, müşterileriniz ve finansınız tek yerde.</p>
   </div>
 </div>
+
+<!-- ═══ KENAR ÇUBUĞU (masaüstü) ═══ -->
+<aside class="yan" id="yanMenu" aria-label="Ana gezinme">
+  <div class="yan-marka">
+    <div class="yan-logo"><svg class="ikon"><use href="#i-kamera"/></svg></div>
+    <div style="min-width:0">
+      <div class="yan-marka-ad">Düğün Takvimi</div>
+      <div class="yan-marka-alt">İŞ YÖNETİM SİSTEMİ</div>
+    </div>
+  </div>
+
+  <nav class="yan-menu">
+    <div class="yan-grup">
+      <button class="yan-bag" data-git="panel"><svg class="ikon"><use href="#i-panel"/></svg><span>Genel Bakış</span></button>
+      <button class="yan-bag" data-git="takvim"><svg class="ikon"><use href="#i-takvim"/></svg><span>Takvim</span></button>
+      <button class="yan-bag" data-git="musteriler"><svg class="ikon"><use href="#i-users"/></svg><span>Müşteriler</span></button>
+      <button class="yan-bag" data-git="isler"><svg class="ikon"><use href="#i-is"/></svg><span>İşler</span></button>
+      <button class="yan-bag" data-git="finans"><svg class="ikon"><use href="#i-kasa"/></svg><span>Finans</span></button>
+      <button class="yan-bag" data-git="raporlar"><svg class="ikon"><use href="#i-grafik"/></svg><span>Raporlar</span></button>
+    </div>
+
+    <div class="yan-grup">
+      <div class="yan-grup-bas">Web Sitesi</div>
+      <button class="yan-bag" data-eylem="talepler"><svg class="ikon"><use href="#i-not"/></svg><span>Randevu Talepleri</span></button>
+      <button class="yan-bag" data-eylem="onizle"><svg class="ikon"><use href="#i-kamera"/></svg><span>Siteyi Görüntüle</span></button>
+    </div>
+  </nav>
+
+  <div class="yan-alt">
+    <button class="yan-bag" data-git="ayarlar"><svg class="ikon"><use href="#i-ayar"/></svg><span>Ayarlar</span></button>
+    <button class="yan-bag" data-eylem="cikis"><svg class="ikon"><use href="#i-cikis"/></svg><span>Çıkış</span></button>
+    <div id="yanKullanici"></div>
+  </div>
+</aside>
 
 <!-- ═══ ÜST BAR ═══ -->
 <header class="ubar" id="ubar">
   <div class="ubar-sol" id="ubarSol"></div>
-  <div class="ubar-orta"><h1 class="ubar-baslik" id="ubarBaslik">Panel</h1></div>
+  <div class="ubar-orta" id="ubarOrta"><h1 class="ubar-baslik" id="ubarBaslik">Genel Bakış</h1></div>
   <div class="ubar-sag" id="ubarSag"></div>
 </header>
 
 <!-- ═══ GÖRÜNÜMLER ═══ -->
 <main id="uygulama">
-  <section class="gorunum" id="g-anasayfa"></section>
-  <section class="gorunum" id="g-panel"></section>
-  <section class="gorunum" id="g-musteriler"></section>
-  <section class="gorunum" id="g-detay"></section>
-  <section class="gorunum" id="g-takvim"></section>
-  <section class="gorunum" id="g-finans"></section>
-  <section class="gorunum" id="g-ayarlar"></section>
+  <div class="icerik-sarma">
+    <section class="gorunum" id="g-anasayfa"></section>
+    <section class="gorunum" id="g-panel"></section>
+    <section class="gorunum" id="g-musteriler"></section>
+    <section class="gorunum" id="g-detay"></section>
+    <section class="gorunum" id="g-isler"></section>
+    <section class="gorunum" id="g-takvim"></section>
+    <section class="gorunum" id="g-finans"></section>
+    <section class="gorunum" id="g-raporlar"></section>
+    <section class="gorunum" id="g-ayarlar"></section>
+  </div>
 </main>
 
-<!-- ═══ ALT MENÜ ═══ -->
-<nav class="tabbar" id="tabbar">
-  <button class="tab" data-git="panel"><svg class="ikon"><use href="#i-panel"/></svg><span>Panel</span></button>
-  <button class="tab" data-git="musteriler"><svg class="ikon"><use href="#i-users"/></svg><span>Müşteri</span></button>
-  <button class="tab" data-git="takvim"><svg class="ikon"><use href="#i-takvim"/></svg><span>Takvim</span></button>
-  <button class="tab" data-git="finans"><svg class="ikon"><use href="#i-kasa"/></svg><span>Finans</span></button>
-  <button class="tab" data-git="ayarlar"><svg class="ikon"><use href="#i-ayar"/></svg><span>Ayarlar</span></button>
+<!-- ═══ ALT MENÜ (mobil) ═══ -->
+<nav class="tabbar" id="tabbar" aria-label="Alt gezinme">
+  <button class="tab" data-git="panel" aria-label="Genel Bakış"><svg class="ikon"><use href="#i-panel"/></svg><span>Panel</span></button>
+  <button class="tab" data-git="takvim" aria-label="Takvim"><svg class="ikon"><use href="#i-takvim"/></svg><span>Takvim</span></button>
+  <button class="tab" data-git="musteriler" aria-label="Müşteriler"><svg class="ikon"><use href="#i-users"/></svg><span>Müşteri</span></button>
+  <button class="tab" data-git="finans" aria-label="Finans"><svg class="ikon"><use href="#i-kasa"/></svg><span>Finans</span></button>
+  <button class="tab" data-eylem="mmenu" aria-label="Diğer"><svg class="ikon"><use href="#i-menu"/></svg><span>Menü</span></button>
 </nav>
 
 <div id="sayfaKok"></div>
@@ -130,6 +181,9 @@
 <script src="js/finans.js"></script>
 <script src="js/takvim.js"></script>
 <script src="js/talepler.js"></script>
+<script src="js/raporlar.js"></script>
+<script src="js/isler.js"></script>
+<script src="js/arama.js"></script>
 <script src="js/site.js"></script>
 <script src="js/panel.js"></script>
 <script src="js/ayarlar.js"></script>

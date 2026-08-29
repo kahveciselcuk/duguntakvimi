@@ -67,6 +67,9 @@ const Arayuz = {
 
     perde.addEventListener('click', () => kapat());
     $('.cekmece-iptal', kutu).addEventListener('click', () => kapat());
+
+    const kacisTusu = e => { if (e.key === 'Escape') { kapat(); document.removeEventListener('keydown', kacisTusu); } };
+    document.addEventListener('keydown', kacisTusu);
     if (sagMetin && onSag) {
       $('.cekmece-kaydet', kutu).addEventListener('click', () => onSag(kapat, kutu));
     }
@@ -158,7 +161,7 @@ const Arayuz = {
 
       switch (a.tip) {
         case 'baslik':
-          return `<div class="alan tam" style="margin-top:6px"><div class="etiket">${kacis(a.etiket)}</div></div>`;
+          return `<div class="form-bolum"><span class="form-bolum-bas">${kacis(a.etiket)}</span></div>`;
 
         case 'ozel':
           return `<div class="alan ${a.yarim ? 'yarim' : 'tam'}" id="ozel_${a.ad}">${a.html || ''}</div>`;
@@ -249,12 +252,32 @@ const Arayuz = {
         });
 
         if (eksik) {
-          this.bildir(`"${eksik.etiket}" alanı zorunlu`, 'hata');
+          $$('.alan-hata', kutu).forEach(h => h.remove());
+          $$('.girdi.hatali', kutu).forEach(g => g.classList.remove('hatali'));
           const el = $(`#f_${eksik.ad}`, kutu);
-          if (el) { el.focus(); el.style.borderColor = 'var(--kirmizi)'; }
+          if (el) {
+            el.classList.add('hatali');
+            const h = document.createElement('div');
+            h.className = 'alan-hata';
+            h.innerHTML = `${ikon('uyari','ikon-s')}<span>Bu alan zorunlu</span>`;
+            (el.closest('.alan') || el.parentElement).appendChild(h);
+            el.focus();
+            if (el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            el.addEventListener('input', () => {
+              el.classList.remove('hatali');
+              const v = el.closest('.alan');
+              if (v) { const x = $('.alan-hata', v); if (x) x.remove(); }
+            }, { once: true });
+          } else {
+            this.bildir(`"${eksik.etiket}" alanı zorunlu`, 'hata');
+          }
           return;
         }
-        const devam = onKaydet(sonuc, kutu, kapat);
+        const kaydetBtn = $('.cekmece-kaydet', kutu);
+        if (kaydetBtn) kaydetBtn.classList.add('yukleniyor-btn');
+        let devam;
+        try { devam = onKaydet(sonuc, kutu, kapat); }
+        finally { if (kaydetBtn) kaydetBtn.classList.remove('yukleniyor-btn'); }
         if (devam !== false) kapat();
       }
     });
@@ -312,6 +335,6 @@ const Arayuz = {
   },
 
   bolum(baslik, eylemHtml = '') {
-    return `<div class="bolum"><div class="etiket">${kacis(baslik)}</div>${eylemHtml}</div>`;
+    return `<div class="bolum"><div class="bolum-bas">${kacis(baslik)}</div>${eylemHtml}</div>`;
   }
 };

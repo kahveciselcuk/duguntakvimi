@@ -4,7 +4,7 @@
    dosyaları indirir. Güncelleme yaptıysan artır.
    ═══════════════════════════════════════════════ */
 
-const SURUM = 'kare-v5';
+const SURUM = 'dt-v7';
 
 const DOSYALAR = [
   './',
@@ -28,6 +28,9 @@ const DOSYALAR = [
   './js/finans.js',
   './js/takvim.js',
   './js/talepler.js',
+  './js/raporlar.js',
+  './js/isler.js',
+  './js/arama.js',
   './js/site.js',
   './js/panel.js',
   './js/ayarlar.js',

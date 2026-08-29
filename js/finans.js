@@ -31,10 +31,17 @@ const Finans = {
   ciz() {
     const kok = $('#g-finans');
     const segment = `
-      <div class="segment" style="margin-bottom:18px">
-        <button data-s="ozet"    class="${this.sekme === 'ozet' ? 'aktif' : ''}">Özet</button>
-        <button data-s="alacak"  class="${this.sekme === 'alacak' ? 'aktif' : ''}">Alacaklar</button>
-        <button data-s="hareket" class="${this.sekme === 'hareket' ? 'aktif' : ''}">Hareketler</button>
+      <div style="display:flex;gap:10px;align-items:center;justify-content:space-between;margin-bottom:18px;flex-wrap:wrap">
+        <div class="segment">
+          <button data-s="ozet"    class="${this.sekme === 'ozet' ? 'aktif' : ''}">Özet</button>
+          <button data-s="alacak"  class="${this.sekme === 'alacak' ? 'aktif' : ''}">Alacaklar</button>
+          <button data-s="hareket" class="${this.sekme === 'hareket' ? 'aktif' : ''}">Hareketler</button>
+        </div>
+        <div class="btn-satir sadece-genis" style="flex:none">
+          <button class="btn btn-hayalet btn-s" id="fnGider">${ikon('cop','ikon-s')} Gider</button>
+          <button class="btn btn-hayalet btn-s" id="fnTaksit">${ikon('saat','ikon-s')} Taksit</button>
+          <button class="btn btn-ana btn-s" id="fnOdeme">${ikon('arti','ikon-s')} Ödeme Al</button>
+        </div>
       </div>`;
 
     let govde = '';
@@ -48,6 +55,10 @@ const Finans = {
     $$('.segment button', kok).forEach(b => b.addEventListener('click', () => {
       this.sekme = b.dataset.s; titret(); this.ciz();
     }));
+
+    const fo = $('#fnOdeme', kok);  if (fo) fo.addEventListener('click', () => this.odemeFormu());
+    const ft = $('#fnTaksit', kok); if (ft) ft.addEventListener('click', () => this.taksitFormu());
+    const fg = $('#fnGider', kok);  if (fg) fg.addEventListener('click', () => this.giderFormu());
 
     $('#finansFab', kok).addEventListener('click', () => {
       Arayuz.eylemler('Ne eklemek istiyorsun?', [
@@ -76,6 +87,9 @@ const Finans = {
 
     $$('[data-taksitOde]', kok).forEach(b => b.addEventListener('click', () =>
       this.taksitOde(b.getAttribute('data-taksitOde'))));
+
+    const gec = $('#fnGeciken', kok);
+    if (gec) gec.addEventListener('click', () => { this.sekme = 'alacak'; this.ciz(); });
   },
 
   /* --- Özet sekmesi --- */
@@ -85,66 +99,103 @@ const Finans = {
     const g = Hesap.genel();
     const buYil = String(ay).slice(0, 4);
 
-    // Yıllık aylık dağılım
+    // Önceki ay karşılaştırması
+    const [y, a] = ay.split('-').map(Number);
+    const oncekiD = new Date(y, a - 2, 1);
+    const onceki = Hesap.ayOzeti(`${oncekiD.getFullYear()}-${String(oncekiD.getMonth() + 1).padStart(2, '0')}`);
+
+    const fark = (yeniD, eski) => {
+      if (!eski) return '';
+      const f = Math.round(((yeniD - eski) / eski) * 100);
+      if (!isFinite(f)) return '';
+      return `<div class="kpi-alt"><span class="kpi-fark ${f >= 0 ? 'artis' : 'azalis'}">
+        <span class="ok">${f >= 0 ? '▲' : '▼'}</span>%${Math.abs(f)}</span><span>geçen aya göre</span></div>`;
+    };
+
     const yilAylar = Array.from({ length: 12 }, (_, i) => {
       const key = `${buYil}-${String(i + 1).padStart(2, '0')}`;
       return { i, key, ...Hesap.ayOzeti(key) };
     });
-    const enYuksek = Math.max(1, ...yilAylar.map(a => a.tahsilat));
+    const enYuksek = Math.max(1, ...yilAylar.map(x => x.tahsilat));
 
-    const gecikenHepsi = Veri.liste('taksitler', t => !t.odendi && t.tarih && t.tarih < bugunIso());
-    const gecikenTutar = gecikenHepsi.reduce((s, t) => s + sayi(t.tutar), 0);
+    const geciken = Veri.liste('taksitler', t => !t.odendi && t.tarih && t.tarih < bugunIso());
+    const gecikenTutar = geciken.reduce((s2, t) => s2 + sayi(t.tutar), 0);
 
     return `
-      <div class="takvim-bas" style="padding-bottom:12px">
-        <div class="takvim-ay" style="font-size:19px">${this.ayAdi(ay)}</div>
+      <div class="takvim-bas">
+        <div class="takvim-ay">${this.ayAdi(ay)}</div>
         <div class="takvim-nav">
           <button id="ayGeri" aria-label="Önceki ay">${ikon('geri','ikon-s')}</button>
           <button id="ayIleri" aria-label="Sonraki ay">${ikon('ileri','ikon-s')}</button>
         </div>
       </div>
 
-      <div class="stat-izgara">
-        ${Arayuz.stat('Tahsilat', `<span class="r-yesil">${para(o.tahsilat)}</span>`, `${o.cekimSayisi} çekim`)}
-        ${Arayuz.stat('Gider', `<span class="r-kirmizi">${para(o.gider)}</span>`)}
-        ${Arayuz.stat('Net', `<span class="${o.net >= 0 ? 'r-yesil' : 'r-kirmizi'}">${para(o.net)}</span>`, 'Bu ay')}
-        ${Arayuz.stat('Toplam alacak', `<span class="${g.alacak > 0 ? 'r-sari' : ''}">${para(g.alacak)}</span>`, 'Tüm müşteriler')}
+      <div class="kpi-izgara kpi-izgara-5">
+        <div class="kpi"><div class="kpi-ust"><span class="kpi-ikon yesil">${ikon('kasa','ikon-s')}</span>
+          <span class="kpi-etiket">Bu Ay Ciro</span></div>
+          <div class="kpi-deger orta rakam r-yesil">${para(o.tahsilat)}</div>${fark(o.tahsilat, onceki.tahsilat)}</div>
+
+        <div class="kpi"><div class="kpi-ust"><span class="kpi-ikon vurgu">${ikon('tik','ikon-s')}</span>
+          <span class="kpi-etiket">Tahsil Edilen</span></div>
+          <div class="kpi-deger orta rakam">${para(g.odenen)}</div>
+          <div class="kpi-alt"><span>Tüm zamanlar</span></div></div>
+
+        <div class="kpi"><div class="kpi-ust"><span class="kpi-ikon ${g.alacak > 0 ? 'sari' : 'yesil'}">${ikon('saat','ikon-s')}</span>
+          <span class="kpi-etiket">Bekleyen Ödeme</span></div>
+          <div class="kpi-deger orta rakam ${g.alacak > 0 ? 'r-sari' : 'r-yesil'}">${para(g.alacak)}</div>
+          <div class="kpi-alt"><span>${Hesap.alacaklar().length} müşteriden</span></div></div>
+
+        <div class="kpi"><div class="kpi-ust"><span class="kpi-ikon kirmizi">${ikon('cop','ikon-s')}</span>
+          <span class="kpi-etiket">Gider</span></div>
+          <div class="kpi-deger orta rakam r-kirmizi">${para(o.gider)}</div>${fark(o.gider, onceki.gider)}</div>
+
+        <div class="kpi"><div class="kpi-ust"><span class="kpi-ikon mavi">${ikon('grafik','ikon-s')}</span>
+          <span class="kpi-etiket">Net Kazanç</span></div>
+          <div class="kpi-deger orta rakam ${o.net >= 0 ? '' : 'r-kirmizi'}">${para(o.net)}</div>
+          <div class="kpi-alt"><span>${o.cekimSayisi} çekim</span></div></div>
       </div>
 
-      ${gecikenTutar ? `<div class="uyari uyari-kirmizi" style="margin-top:14px">${ikon('uyari','ikon-s')}
-        <div><b>${gecikenHepsi.length} taksit gecikmiş</b> — toplam ${para(gecikenTutar)}</div></div>` : ''}
+      ${gecikenTutar ? `<button class="uyari uyari-kirmizi" id="fnGeciken" style="width:100%;margin-top:14px">
+        ${ikon('uyari','ikon-s')}<div><b>${geciken.length} taksit gecikmiş</b> — toplam ${para(gecikenTutar)}. Alacaklar sekmesine geç.</div></button>` : ''}
 
-      ${Arayuz.bolum(buYil + ' yılı tahsilat')}
-      <div class="kart">
-        <div style="display:flex;align-items:flex-end;gap:5px;height:110px">
-          ${yilAylar.map(a => {
-            const h = Math.max(3, Math.round((a.tahsilat / enYuksek) * 100));
-            const aktif = a.key === ay;
-            return `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;height:100%;justify-content:flex-end">
-              <div style="width:100%;height:${h}%;border-radius:4px;background:${aktif ? 'var(--vurgu)' : 'var(--yuzey-3)'};transition:height 300ms" title="${para(a.tahsilat)}"></div>
-              <span style="font-size:9px;color:var(--metin-3)">${AYLAR_KISA[a.i][0]}</span>
-            </div>`;
-          }).join('')}
+      <div class="iki-sutun" style="margin-top:18px">
+        <div>
+          <div class="bolum"><div class="bolum-bas">${buYil} yılı aylık tahsilat</div></div>
+          <div class="kart">
+            <div class="grafik">
+              ${yilAylar.map(x => `
+                <div class="grafik-sutun" title="${AYLAR[x.i]}: ${para(x.tahsilat)}">
+                  <div class="grafik-cubuk ${x.key === ay ? 'aktif' : ''}"
+                       style="height:${Math.max(3, (x.tahsilat / enYuksek) * 100)}%"></div>
+                  <span class="grafik-etiket">${AYLAR_KISA[x.i][0]}</span>
+                </div>`).join('')}
+            </div>
+            <div class="toplam-satir ana">
+              <span>${buYil} toplam</span>
+              <span class="deger rakam">${para(yilAylar.reduce((t, x) => t + x.tahsilat, 0))}</span>
+            </div>
+          </div>
         </div>
-        <div class="toplam-satir ana" style="margin-top:12px">
-          <span>${buYil} toplam</span>
-          <span class="deger">${para(yilAylar.reduce((t, a) => t + a.tahsilat, 0))}</span>
+
+        <div>
+          <div class="bolum"><div class="bolum-bas">Genel durum</div></div>
+          <div class="liste">
+            <div class="satir" style="min-height:48px"><div class="satir-ic">
+              <div class="satir-bas" style="font-size:13.5px">Aktif müşteri</div></div>
+              <div class="satir-sag kalin rakam">${g.musteriSayisi}</div></div>
+            <div class="satir" style="min-height:48px"><div class="satir-ic">
+              <div class="satir-bas" style="font-size:13.5px">Toplam sözleşme</div></div>
+              <div class="satir-sag kalin rakam">${para(g.sozlesme)}</div></div>
+            <div class="satir" style="min-height:48px"><div class="satir-ic">
+              <div class="satir-bas" style="font-size:13.5px">Tahsil edilen</div></div>
+              <div class="satir-sag kalin rakam r-yesil">${para(g.odenen)}</div></div>
+            <div class="satir" style="min-height:48px"><div class="satir-ic">
+              <div class="satir-bas" style="font-size:13.5px">Kalan alacak</div></div>
+              <div class="satir-sag kalin rakam ${g.alacak > 0 ? 'r-kirmizi' : ''}">${para(g.alacak)}</div></div>
+          </div>
+          ${this.kaynakHtml()}
         </div>
-      </div>
-
-      ${Arayuz.bolum('Genel durum')}
-      <div class="liste">
-        <div class="satir"><div class="satir-ic"><div class="satir-bas">Aktif müşteri</div></div>
-          <div class="satir-sag kalin rakam">${g.musteriSayisi}</div></div>
-        <div class="satir"><div class="satir-ic"><div class="satir-bas">Toplam sözleşme</div></div>
-          <div class="satir-sag kalin rakam">${para(g.sozlesme)}</div></div>
-        <div class="satir"><div class="satir-ic"><div class="satir-bas">Tahsil edilen</div></div>
-          <div class="satir-sag kalin rakam r-yesil">${para(g.odenen)}</div></div>
-        <div class="satir"><div class="satir-ic"><div class="satir-bas">Kalan alacak</div></div>
-          <div class="satir-sag kalin rakam ${g.alacak > 0 ? 'r-kirmizi' : ''}">${para(g.alacak)}</div></div>
-      </div>
-
-      ${this.kaynakHtml()}`;
+      </div>`;
   },
 
   kaynakHtml() {

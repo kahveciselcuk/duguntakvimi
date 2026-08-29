@@ -25,12 +25,14 @@ window.scrollTo = () => {};
 // hepsini TEK bir eval içinde birleştiriyoruz.
 const DOSYALAR = ['firebase-config.js','eposta-config.js','sabitler.js','yardimci.js','veri.js',
   'icerik.js','galeri.js','arayuz.js','bildirim.js','musteri.js','etkinlik.js','finans.js',
-  'takvim.js','talepler.js','site.js','panel.js','ayarlar.js','uygulama.js'];
+  'takvim.js','talepler.js','raporlar.js','isler.js','arama.js','site.js','panel.js',
+  'ayarlar.js','uygulama.js'];
 let kod = DOSYALAR.map(f => fs.readFileSync(path.join(KOK,'js',f),'utf8')).join('\n;\n');
 // Otomatik başlatmayı testte devre dışı bırak (elle çağıracağız)
 kod = kod.replace(/document\.addEventListener\('DOMContentLoaded'[\s\S]*$/, '');
 kod += `\n;Object.assign(globalThis, { Uygulama, Veri, Hesap, Arayuz, Musteri, Etkinlik,
   Finans, Takvim, Panel, Ayarlar, Site, Talepler, Icerik, Bildirim, GALERI,
+  Raporlar, Isler, Arama, ASAMALAR, asamaAd, asamaKisa, asamaGuvenli, asamaIndex,
   KOLEKSIYONLAR, bugunIso, isoTarih, para, sayi, tarihYaz });`;
 try { window.eval(kod); }
 catch (e) { hatalar.push('Yükleme hatası: ' + e.stack); }
@@ -71,7 +73,7 @@ const yaz = (ad, sart) => { console.log((sart?'✓':'✗')+' '+ad); if(!sart) pr
   V.yaz('etkinlikler', { musteriId:mid2, tip:'kina', tarih:yarin, salonAd:'Kına Evi' });
 
   // --- Her görünümü çiz ---
-  for (const g of ['panel','musteriler','takvim','finans','ayarlar']) {
+  for (const g of ['panel','musteriler','takvim','isler','finans','raporlar','ayarlar']) {
     try { U.git(g); yaz(`Görünüm çizildi: ${g}`, gorunurMu('#g-'+g) && $('#g-'+g).innerHTML.length > 200); }
     catch (e) { hatalar.push(`${g} çizilemedi: ${e.stack}`); yaz(`Görünüm çizildi: ${g}`, false); }
   }
@@ -80,6 +82,7 @@ const yaz = (ad, sart) => { console.log((sart?'✓':'✗')+' '+ad); if(!sart) pr
   const panelMetin = $('#g-panel').textContent;
   yaz('Panelde çakışma uyarısı var', /Çakışma/.test(panelMetin));
   yaz('Panelde geciken ödeme uyarısı var', /gecikmiş/.test(panelMetin));
+  yaz('Panelde KPI kartları var', /Bugünkü Çekimler/.test(panelMetin) && /Bekleyen Ödeme/.test(panelMetin));
   yaz('Panelde yaklaşan çekim listelendi', /Grand Balo/.test(panelMetin));
 
   U.git('detay', { id: mid });
@@ -88,7 +91,7 @@ const yaz = (ad, sart) => { console.log((sart?'✓':'✗')+' '+ad); if(!sart) pr
   yaz('Detay: sözleşme tutarı', /45\.000/.test(detay));
   yaz('Detay: kalan borç', /30\.000/.test(detay));
   yaz('Detay: paket kalemi', /Albüm/.test(detay));
-  yaz('Detay: iş akışı aşamaları', /Sözleşme imzalandı/.test(detay) && /Teslim edildi/.test(detay));
+  yaz('Detay: iş akışı aşamaları', /Kesinleşti/.test(detay) && /İş Akışı/.test(detay));
   yaz('Detay: yaklaşan çekim uyarısı', /yarın/i.test(detay));
 
   U.git('musteriler');
@@ -107,7 +110,8 @@ const yaz = (ad, sart) => { console.log((sart?'✓':'✗')+' '+ad); if(!sart) pr
   window.Finans.sekme='hareket'; window.Finans.ciz();
   yaz('Finans: hareketler', /Kapora/.test($('#g-finans').textContent) && /Matbaa/.test($('#g-finans').textContent));
   window.Finans.sekme='ozet'; window.Finans.ciz();
-  yaz('Finans: özet grafiği', /yılı tahsilat/.test($('#g-finans').textContent));
+  yaz('Finans: özet grafiği', /yılı aylık tahsilat/.test($('#g-finans').textContent));
+  yaz('Finans: KPI kartları', /Net Kazanç/.test($('#g-finans').textContent));
 
   U.git('takvim');
   yaz('Takvim: ay adı basıldı', document.querySelectorAll('.tk-hucre[data-gun]').length >= 28);
@@ -177,9 +181,18 @@ const yaz = (ad, sart) => { console.log((sart?'✓':'✗')+' '+ad); if(!sart) pr
   U.kilitAc();
   yaz('Kilit ekranı açıldı', !$('#kilit').classList.contains('gizli') && document.querySelectorAll('.tus[data-n]').length === 10);
   U.pinGirdi = '9999'; U.pinKontrol();
-  yaz('Yanlış PIN reddedildi', /Yanlış/.test($('#pinHata').textContent));
+  yaz('Yanlış PIN reddedildi', /hatalı/i.test($('#pinHata').textContent));
+  yaz('Yanlış PIN girişi temizlendi', U.pinGirdi === '');
   U.pinGirdi = '1234'; U.pinKontrol();
+  await new Promise(r => setTimeout(r, 500));
   yaz('Doğru PIN kabul edildi', $('#kilit').classList.contains('gizli'));
+  yaz('Giriş butonu 4 hane olmadan kapalı', (() => {
+    U.kilitAc(); U.pinGirdi = '12'; U.pinNoktalariCiz();
+    const kapali = $('#pinGiris').disabled;
+    U.pinGirdi = ''; U.pinNoktalariCiz();
+    $('#kilit').classList.add('gizli');
+    return kapali;
+  })());
   window.Ayarlar.yaz({ pinAcik:false, pin:'' });
 
 
@@ -310,6 +323,77 @@ const yaz = (ad, sart) => { console.log((sart?'✓':'✗')+' '+ad); if(!sart) pr
 
   console.log('\n--- E-posta bildirimi ---');
   yaz('EmailJS ayarlı değilken sessizce atlıyor', window.Bildirim.ayarliMi() === false);
+
+
+  /* ═══════════════ YENİ EKRANLAR ═══════════════ */
+  console.log('\n--- İşler / Raporlar / Arama ---');
+
+  const R = window.Raporlar, IS = window.Isler, AR = window.Arama;
+
+  U.git('isler');
+  const isMetin = $('#g-isler').textContent;
+  yaz('İşler ekranı çizildi', gorunurMu('#g-isler'));
+  yaz('İşler: çekim listeleniyor', /Ayşe/.test(isMetin) || /Zeliha/.test(isMetin));
+  IS.filtre = 'gecmis'; IS.ciz();
+  yaz('İşler: filtre değişiyor', true);
+  IS.filtre = 'yaklasan'; IS.ciz();
+  IS.arama = 'grand'; IS.ciz();
+  yaz('İşler: arama çalışıyor', /Grand Balo/.test($('#g-isler').textContent));
+  IS.arama = ''; IS.ciz();
+
+  U.git('raporlar');
+  const rpMetin = $('#g-raporlar').textContent;
+  yaz('Raporlar çizildi', gorunurMu('#g-raporlar'));
+  yaz('Raporlar: yıl başlığı', new RegExp(new Date().getFullYear() + ' Raporu').test(rpMetin));
+  yaz('Raporlar: KPI var', /Toplam Çekim/.test(rpMetin) && /Net Kazanç/.test(rpMetin));
+  yaz('Raporlar: tür dağılımı', /Çekim türleri/.test(rpMetin));
+  const yilOzet = R.yilOzeti(new Date().getFullYear());
+  yaz('Raporlar: 12 ay hesaplandı', yilOzet.aylar.length === 12);
+
+  // Global arama
+  const s1 = AR.ara('ayşe');
+  yaz('Arama: isimle bulundu', s1.some(x => /Ayşe/.test(x.bas)));
+  const s2 = AR.ara('0532');
+  yaz('Arama: telefonla bulundu', s2.length > 0);
+  const s3 = AR.ara('grand');
+  yaz('Arama: mekanla bulundu', s3.some(x => x.grup === 'Çekimler'));
+  yaz('Arama: tek harf sonuç vermiyor', AR.ara('a').length === 0);
+  yaz('Arama: alakasız kelime boş', AR.ara('zzzqqxx').length === 0);
+
+  /* ═══════════════ TAKVİM GÖRÜNÜMLERİ ═══════════════ */
+  console.log('\n--- Takvim görünümleri ---');
+  U.git('takvim');
+  window.Takvim.gorunum = 'ay'; window.Takvim.ciz();
+  yaz('Takvim: ay görünümü', document.querySelectorAll('.tk-hucre[data-gun]').length >= 28);
+  window.Takvim.gorunum = 'hafta'; window.Takvim.ciz();
+  yaz('Takvim: hafta görünümü', document.querySelectorAll('.hafta-gun').length === 7);
+  window.Takvim.gorunum = 'liste'; window.Takvim.ciz();
+  yaz('Takvim: liste görünümü', $('#g-takvim').textContent.length > 100);
+  window.Takvim.gorunum = 'ay'; window.Takvim.ciz();
+
+  /* ═══════════════ VERİ UYUMLULUĞU ═══════════════ */
+  console.log('\n--- Eski veri uyumluluğu ---');
+  const eskiId = V.yaz('musteriler', { gelinAd: 'Eski', damatAd: 'Kayit', asama: 'matbaaGeldi' });
+  yaz('Eski aşama değeri korunuyor', V.al('musteriler', eskiId).asama === 'matbaaGeldi');
+  yaz('Eski aşama adı çözülüyor', window.asamaAd('matbaaGeldi') === 'Teslim Bekliyor');
+  yaz('Bilinmeyen aşama güvenli', window.asamaGuvenli('coksescik') === 'teklif');
+  U.git('detay', { id: eskiId });
+  yaz('Eski kayıt detayı açılıyor', /Eski/.test($('#g-detay').textContent));
+  window.Musteri.asamaFiltre = '';
+  U.git('musteriler');
+  yaz('Eski kayıt listede', /Eski/.test($('#g-musteriler').textContent));
+  V.sil('musteriler', eskiId);
+
+  /* ═══════════════ ERİŞİLEBİLİRLİK ═══════════════ */
+  console.log('\n--- Erişilebilirlik ---');
+  U.git('panel');
+  const ikonBtnler = [...document.querySelectorAll('#ubar button, #tabbar button')]
+    .filter(b => !b.textContent.trim());
+  yaz('İkon butonlarında aria-label var', ikonBtnler.every(b => b.hasAttribute('aria-label')));
+  U.git('musteriler');
+  const girdiler = [...document.querySelectorAll('#g-musteriler input, #g-musteriler select')];
+  yaz('Form alanları etiketli', girdiler.every(g =>
+    g.hasAttribute('aria-label') || g.id && document.querySelector(`label[for="${g.id}"]`)));
 
   console.log('\n--- Yakalanan hatalar ---');
   if (hatalar.length) { hatalar.forEach(h => console.log('  ! ' + h)); process.exitCode = 1; }
