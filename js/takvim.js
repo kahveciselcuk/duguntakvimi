@@ -63,6 +63,7 @@ const Takvim = {
         ...(et.length ? [] : rn.slice(0, 2).map(() => `<span class="tk-nokta" style="background:var(--metin-3)"></span>`))
       ].join('');
 
+      const kapali = Veri.gunKapali(iso);
       const sinif = [
         'tk-hucre',
         iso === bugunIso() ? 'bugun' : '',
@@ -70,9 +71,13 @@ const Takvim = {
         haftaSonu ? 'hafta-sonu' : ''
       ].filter(Boolean).join(' ');
 
-      hucreler += `<button class="${sinif}" data-gun="${iso}">
-        <span>${g}</span>
-        <span class="tk-noktalar">${noktalar}${et.length > 3 ? '<span class="tk-fazla">+</span>' : ''}</span>
+      const kapaliIsaret = kapali
+        ? `<span class="tk-nokta" style="background:var(--metin-3)"></span>` : '';
+
+      hucreler += `<button class="${sinif}" data-gun="${iso}"
+          ${kapali ? 'style="background:var(--yuzey-3);opacity:.7"' : ''}>
+        <span ${kapali ? 'style="text-decoration:line-through"' : ''}>${g}</span>
+        <span class="tk-noktalar">${noktalar || kapaliIsaret}${et.length > 3 ? '<span class="tk-fazla">+</span>' : ''}</span>
       </button>`;
     }
 
@@ -115,10 +120,20 @@ const Takvim = {
     const gunAdi = d ? GUNLER[d.getDay()] : '';
 
     let icerik = '';
+    const kapali = Veri.gunKapali(iso);
+
+    if (kapali) {
+      const k = Veri.d.kapaliGunler[iso] || {};
+      icerik = `<div class="uyari uyari-sari" style="margin-top:4px">${ikon('kilit','ikon-s')}
+        <div><b>Bu günü kapattın</b>${k.sebep ? ' — ' + kacis(k.sebep) : ''}<br>
+        <span style="opacity:.85">Sitede "dolu" görünüyor, müşteri bu günü seçemiyor.</span></div></div>`;
+    }
 
     if (!et.length && !rn.length) {
-      icerik = `<div class="uyari uyari-yesil" style="margin-top:4px">${ikon('tik','ikon-s')}
-        <div>Bu tarih <b>tamamen müsait</b></div></div>`;
+      if (!kapali) {
+        icerik += `<div class="uyari uyari-yesil" style="margin-top:4px">${ikon('tik','ikon-s')}
+          <div>Bu tarih <b>tamamen müsait</b></div></div>`;
+      }
     } else {
       if (et.length > 1) {
         icerik += `<div class="uyari uyari-kirmizi" style="margin-bottom:10px">${ikon('uyari','ikon-s')}
@@ -151,8 +166,13 @@ const Takvim = {
       </div>`;
     }
 
+    const kapatBtn = et.length
+      ? ''
+      : `<button class="btn btn-hayalet btn-s btn-tam" id="tkGunKapat" style="margin-top:10px">
+           ${ikon(kapali ? 'tik' : 'kilit','ikon-s')} ${kapali ? 'Günü tekrar aç' : 'Bu günü kapat'}</button>`;
+
     return `${Arayuz.bolum(`${d ? d.getDate() : ''} ${AYLAR[d ? d.getMonth() : 0]} ${gunAdi}`,
-      `<button class="bolum-eylem" id="tkGunEkle">+ Ekle</button>`)}${icerik}`;
+      `<button class="bolum-eylem" id="tkGunEkle">+ Ekle</button>`)}${icerik}${kapatBtn}`;
   },
 
   olaylar(kok) {
@@ -184,6 +204,38 @@ const Takvim = {
       b.addEventListener('click', () => this.randevuFormu(Veri.al('randevular', b.dataset.randevu))));
     const ek = $('#tkGunEkle', kok);
     if (ek) ek.addEventListener('click', () => this.ekleMenusu(this.secili));
+
+    const kapat = $('#tkGunKapat', kok);
+    if (kapat) kapat.addEventListener('click', () => this.gunuKapatAc(this.secili));
+  },
+
+  /** Günü ziyaretçilere kapat / tekrar aç */
+  gunuKapatAc(iso) {
+    if (!iso) return;
+    if (Veri.gunKapali(iso)) {
+      Veri.gunAc(iso);
+      Arayuz.bildir(`${tarihKisa(iso)} tekrar müsait`, 'basari');
+      this.ciz();
+      return;
+    }
+    Arayuz.form({
+      baslik: 'Günü kapat',
+      kaydetMetin: 'Kapat',
+      degerler: { sebep: '' },
+      alanlar: [
+        { ad: '_b', tip: 'ozel',
+          html: `<p class="kucuk sonuk" style="line-height:1.55">
+            <b>${tarihYaz(iso)}</b> sitede <b>dolu</b> görünecek ve ziyaretçiler bu günü seçemeyecek.
+            Sebep sadece sana görünür.</p>` },
+        { ad: 'sebep', etiket: 'Sebep (isteğe bağlı)', tip: 'metin',
+          placeholder: 'Örn. tatil, özel gün, başka iş' }
+      ],
+      onKaydet: (v) => {
+        Veri.gunKapat(iso, v.sebep || '');
+        Arayuz.bildir(`${tarihKisa(iso)} kapatıldı`, 'basari');
+        this.ciz();
+      }
+    });
   },
 
   ekleMenusu(iso) {

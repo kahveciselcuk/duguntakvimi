@@ -23,13 +23,15 @@ window.scrollTo = () => {};
 // firebase yok → yerel mod
 // Tarayıcıda dosyalar tek global kapsamı paylaşır; eval'de bunu taklit etmek için
 // hepsini TEK bir eval içinde birleştiriyoruz.
-const DOSYALAR = ['firebase-config.js','sabitler.js','yardimci.js','veri.js','arayuz.js',
-  'musteri.js','etkinlik.js','finans.js','takvim.js','panel.js','ayarlar.js','uygulama.js'];
+const DOSYALAR = ['firebase-config.js','eposta-config.js','sabitler.js','yardimci.js','veri.js',
+  'icerik.js','galeri.js','arayuz.js','bildirim.js','musteri.js','etkinlik.js','finans.js',
+  'takvim.js','talepler.js','site.js','panel.js','ayarlar.js','uygulama.js'];
 let kod = DOSYALAR.map(f => fs.readFileSync(path.join(KOK,'js',f),'utf8')).join('\n;\n');
 // Otomatik başlatmayı testte devre dışı bırak (elle çağıracağız)
 kod = kod.replace(/document\.addEventListener\('DOMContentLoaded'[\s\S]*$/, '');
 kod += `\n;Object.assign(globalThis, { Uygulama, Veri, Hesap, Arayuz, Musteri, Etkinlik,
-  Finans, Takvim, Panel, Ayarlar, KOLEKSIYONLAR, bugunIso, isoTarih, para, sayi });`;
+  Finans, Takvim, Panel, Ayarlar, Site, Talepler, Icerik, Bildirim, GALERI,
+  KOLEKSIYONLAR, bugunIso, isoTarih, para, sayi, tarihYaz });`;
 try { window.eval(kod); }
 catch (e) { hatalar.push('Yükleme hatası: ' + e.stack); }
 
@@ -179,6 +181,135 @@ const yaz = (ad, sart) => { console.log((sart?'✓':'✗')+' '+ad); if(!sart) pr
   U.pinGirdi = '1234'; U.pinKontrol();
   yaz('Doğru PIN kabul edildi', $('#kilit').classList.contains('gizli'));
   window.Ayarlar.yaz({ pinAcik:false, pin:'' });
+
+
+  /* ═══════════════ HERKESE AÇIK SİTE ═══════════════ */
+  console.log('\n--- Herkese açık site ---');
+
+  const S = window.Site, T = window.Talepler, I = window.Icerik;
+
+  // Ziyaretçi rolüne geç
+  V.rol = 'ziyaretci';
+  U.siteyiGoster();
+
+  yaz('Ziyaretçi ana sayfayı görüyor', gorunurMu('#g-anasayfa'));
+  yaz('Alt menü gizlendi', $('#tabbar').classList.contains('gizli'));
+  yaz('Üst bar gizlendi', $('#ubar').classList.contains('gizli'));
+  yaz('body ziyaretçi işaretli', document.body.classList.contains('ziyaretci'));
+
+  const site = $('#g-anasayfa').textContent;
+  yaz('Kapak başlığı basıldı', /Hikâyeniz/.test(site));
+  yaz('Paketler görünüyor', /Klasik/.test(site) && /Premium/.test(site));
+  yaz('Süreç bölümü var', /Sözleşme & kapora/.test(site));
+  yaz('SSS bölümü var', /Şehir dışına geliyor musunuz/.test(site));
+  yaz('Nakit uyarısı var', /nakit olarak alınmaktadır/i.test(site));
+  yaz('Randevu formu var', !!$('#rzGelin') && !!$('#rzTel') && !!$('#rzGonder'));
+  yaz('Ziyaretçi takvimi çizildi', document.querySelectorAll('[data-rzgun]').length >= 28);
+  yaz('Yönetici giriş bağlantısı var', !!$('#yoneticiGirisBtn'));
+  yaz('Galeri boşken uyarı gösteriyor', /Henüz fotoğraf eklenmedi/.test(site));
+
+  // Müşteri özel verisi ASLA sitede görünmemeli
+  yaz('GİZLİLİK: müşteri adı sitede yok', !/Ayşe & Mehmet Yılmaz/.test(site));
+  yaz('GİZLİLİK: salon adı sitede yok', !/Grand Balo/.test(site));
+  yaz('GİZLİLİK: tutarlar sitede yok', !/45\.000/.test(site));
+
+  // Dolu gün ziyaretçiye kapalı görünmeli
+  V.rol = 'yonetici';
+  V.genel.doluGunler = { [yarin]: true };
+  V.rol = 'ziyaretci';
+  S.takvimYil = null; S.takvimAy = null;
+  S.ciz();
+  const doluHucre = document.querySelector(`[data-rzgun="${yarin}"]`);
+  yaz('Dolu gün işaretli ve seçilemez', !!doluHucre && doluHucre.classList.contains('dolu'));
+
+  // Talep gönderme
+  $('#rzGelin').value = 'Zeliha';
+  $('#rzDamat').value = 'Kaan';
+  $('#rzTel').value = '0555 111 22 33';
+  $('#rzMail').value = 'zeliha@ornek.com';
+  $('#rzSalon').value = 'Deniz Salon';
+  $('#rzNot').value = 'Drone çekimi istiyoruz';
+  const bosGun = window.isoTarih(new Date(Date.now() + 40 * 86400000));
+  S.seciliTarih = bosGun;
+  await S.talepGonder();
+
+  yaz('Teşekkür ekranı gösterildi', /Talebin bana ulaştı/.test($('#g-anasayfa').textContent));
+  const talepler = V.liste('talepler');
+  yaz('Talep kaydedildi', talepler.length === 1);
+  yaz('Talep bilgileri doğru', talepler[0].gelinAd === 'Zeliha' && talepler[0].tarih === bosGun);
+  yaz('Talep durumu "yeni"', talepler[0].durum === 'yeni');
+
+  // Eksik bilgiyle gönderim engellenmeli
+  S.ciz();
+  S.seciliTarih = bosGun;
+  $('#rzGelin').value = '';
+  $('#rzTel').value = '0555 111 22 33';
+  await S.talepGonder();
+  yaz('Adsız talep engellendi', V.liste('talepler').length === 1);
+
+  /* ═══════════════ YÖNETİCİ: TALEP ONAYI ═══════════════ */
+  console.log('\n--- Talep yönetimi ---');
+
+  V.rol = 'yonetici';
+  U.uygulamayiGoster();
+  yaz('Yönetici panele döndü', gorunurMu('#g-panel'));
+  yaz('Panelde yeni talep uyarısı', /yeni randevu talebi/i.test($('#g-panel').textContent));
+  yaz('Panelde talep satırı', /Zeliha & Kaan/.test($('#g-panel').textContent));
+  yaz('Alt menüde rozet', !!document.querySelector('#tabbar .tab[data-git="panel"] .tab-rozet'));
+
+  const talepId = V.liste('talepler')[0].id;
+  T.detayAc(talepId);
+  const td = sheet().textContent;
+  yaz('Talep detayı açıldı', /Zeliha & Kaan/.test(td));
+  yaz('Talep detayında telefon', /0555 111 22 33/.test(td));
+  yaz('Talep detayında müsaitlik', /müsait/i.test(td));
+  window.Arayuz.ustCekmeceyiKapat();
+
+  const oncekiMusteri = V.liste('musteriler').length;
+  T.onayla(V.al('talepler', talepId));
+  yaz('Onay formu açıldı', sheet().querySelector('#f_gelinAd').value === 'Zeliha');
+  sheet().querySelector('.cekmece-kaydet').click();
+
+  yaz('Onayda müşteri oluştu', V.liste('musteriler').length === oncekiMusteri + 1);
+  const yeniM = V.liste('musteriler').find(m => m.gelinAd === 'Zeliha');
+  yaz('Müşteri kaynağı "Web sitesi"', yeniM && yeniM.kaynak === 'Web sitesi');
+  yaz('Çekim kaydı oluştu', V.liste('etkinlikler').some(e => e.musteriId === yeniM.id && e.tarih === bosGun));
+  yaz('Talep onaylı işaretlendi', V.al('talepler', talepId).durum === 'onayli');
+  yaz('Talep müşteriye bağlandı', V.al('talepler', talepId).musteriId === yeniM.id);
+  yaz('Yeni talep kalmadı', H.yeniTalepler().length === 0);
+
+  /* ═══════════════ GÜN KAPATMA ═══════════════ */
+  console.log('\n--- Gün kapatma ---');
+
+  const kapaliGun = window.isoTarih(new Date(Date.now() + 70 * 86400000));
+  V.gunKapat(kapaliGun, 'Tatil');
+  yaz('Gün kapatıldı', V.gunKapali(kapaliGun));
+  yaz('Kapalı gün dolu sayılıyor', H.gunDolu(kapaliGun));
+  yaz('Kapalı gün genel aynada', !!V.genel.doluGunler[kapaliGun]);
+  yaz('Çekim günü de aynada', !!V.genel.doluGunler[yarin]);
+  yaz('Kapatma sebebi saklandı', (V.d.kapaliGunler[kapaliGun] || {}).sebep === 'Tatil');
+
+  window.Takvim.secili = kapaliGun;
+  const d2 = window.tarihYaz(kapaliGun);
+  window.Takvim.yil = Number(kapaliGun.slice(0,4));
+  window.Takvim.ay = Number(kapaliGun.slice(5,7)) - 1;
+  window.Takvim.ciz();
+  yaz('Takvimde kapalı uyarısı', /Bu günü kapattın/.test($('#g-takvim').textContent));
+
+  V.gunAc(kapaliGun);
+  yaz('Gün tekrar açıldı', !V.gunKapali(kapaliGun) && !V.genel.doluGunler[kapaliGun]);
+
+  /* ═══════════════ İÇERİK ═══════════════ */
+  console.log('\n--- İçerik yönetimi ---');
+  yaz('Varsayılan içerik geliyor', I.al().studyo.unvan === 'Düğün Fotoğrafçısı');
+  V.genel.icerik = { studyo: { ad: 'Test Stüdyo' } };
+  I.tazele();
+  yaz('Kaydedilen içerik üste biniyor', I.al().studyo.ad === 'Test Stüdyo');
+  yaz('Doldurulmayan alan varsayılanda kalıyor', I.al().studyo.unvan === 'Düğün Fotoğrafçısı');
+  yaz('Paketler korunuyor', I.al().paketler.length === 3);
+
+  console.log('\n--- E-posta bildirimi ---');
+  yaz('EmailJS ayarlı değilken sessizce atlıyor', window.Bildirim.ayarliMi() === false);
 
   console.log('\n--- Yakalanan hatalar ---');
   if (hatalar.length) { hatalar.forEach(h => console.log('  ! ' + h)); process.exitCode = 1; }

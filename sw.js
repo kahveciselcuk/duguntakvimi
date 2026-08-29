@@ -4,7 +4,7 @@
    dosyaları indirir. Güncelleme yaptıysan artır.
    ═══════════════════════════════════════════════ */
 
-const SURUM = 'kare-v3';
+const SURUM = 'kare-v4';
 
 const DOSYALAR = [
   './',
@@ -13,15 +13,22 @@ const DOSYALAR = [
   './css/base.css',
   './css/layout.css',
   './css/components.css',
+  './css/site.css',
   './js/firebase-config.js',
+  './js/eposta-config.js',
   './js/sabitler.js',
   './js/yardimci.js',
   './js/veri.js',
+  './js/icerik.js',
+  './js/galeri.js',
   './js/arayuz.js',
+  './js/bildirim.js',
   './js/musteri.js',
   './js/etkinlik.js',
   './js/finans.js',
   './js/takvim.js',
+  './js/talepler.js',
+  './js/site.js',
   './js/panel.js',
   './js/ayarlar.js',
   './js/uygulama.js',

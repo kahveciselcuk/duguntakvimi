@@ -9,6 +9,7 @@ const Uygulama = {
   pinGirdi: '',
 
   GORUNUMLER: {
+    anasayfa:   { el: '#g-anasayfa',   tab: '',           baslik: 'Ana Sayfa' },
     panel:      { el: '#g-panel',      tab: 'panel',      baslik: 'Panel' },
     musteriler: { el: '#g-musteriler', tab: 'musteriler', baslik: 'Müşteriler' },
     detay:      { el: '#g-detay',      tab: 'musteriler', baslik: 'Müşteri' },
@@ -45,14 +46,27 @@ const Uygulama = {
 
     await Veri.baslat();
 
-    // Firebase girişi gerekiyorsa giriş ekranı
-    if (Veri.durum === 'giris') {
-      this.girisEkrani();
-      return;
+    if (Veri.yoneticiMi()) {
+      // Yönetici: PIN kilidi varsa önce onu sor
+      if (a.pinAcik && a.pin) this.kilitAc();
+      else this.uygulamayiGoster();
+    } else {
+      // Ziyaretçi: doğrudan tanıtım sayfası
+      this.siteyiGoster();
     }
+  },
 
-    if (a.pinAcik && a.pin) this.kilitAc();
-    else this.uygulamayiGoster();
+  /** Herkese açık tanıtım sayfası (giriş yok) */
+  siteyiGoster() {
+    document.body.classList.add('ziyaretci');
+    $('#kilit').classList.add('gizli');
+    $('#ubar').classList.add('gizli');
+    $('#tabbar').classList.add('gizli');
+    $('#uygulama').classList.remove('gizli');
+    this.aktif = 'anasayfa';
+    this.parametre = {};
+    this.ciz();
+    this.kisayolIsle();
   },
 
   /** Ana ekran kısayollarından gelen ?ekle=... parametrelerini işler */
@@ -77,6 +91,7 @@ const Uygulama = {
   },
 
   uygulamayiGoster() {
+    document.body.classList.remove('ziyaretci');
     $('#kilit').classList.add('gizli');
     $('#ubar').classList.remove('gizli');
     $('#tabbar').classList.remove('gizli');
@@ -121,9 +136,11 @@ const Uygulama = {
 
     // Alt menü
     $$('#tabbar .tab').forEach(b => b.classList.toggle('aktif', b.dataset.git === g.tab));
+    this.rozetleriCiz();
 
     // İçerik
     switch (this.aktif) {
+      case 'anasayfa':   Site.ciz(); break;
       case 'panel':      Panel.ciz(); break;
       case 'musteriler': Musteri.listeCiz(); break;
       case 'detay':      Musteri.detayCiz(this.parametre.id); break;
@@ -132,7 +149,7 @@ const Uygulama = {
       case 'ayarlar':    Ayarlar.ciz(); break;
     }
 
-    this.ubarCiz();
+    if (this.aktif !== 'anasayfa') this.ubarCiz();
   },
 
   ubarCiz() {
@@ -165,8 +182,21 @@ const Uygulama = {
       case 'ayarlar':
         Arayuz.ubar({ baslik: 'Ayarlar', sag: '' });
         break;
-      default:
-        Arayuz.ubar({ baslik: 'Düğün Takvimi', sag: senkNoktasi });
+      default: {
+        const yeniTalep = Hesap.yeniTalepler().length;
+        Arayuz.ubar({
+          baslik: 'Düğün Takvimi',
+          sol: `<button class="ubar-btn" id="ubarSite" aria-label="Siteyi gör">${ikon('kamera')}</button>`,
+          sag: senkNoktasi + (yeniTalep
+            ? `<button class="ubar-btn vurgulu" id="ubarTalep" aria-label="Talepler" style="position:relative">
+                 ${ikon('takvim')}<span class="tab-rozet" style="top:2px;left:22px">${yeniTalep}</span></button>`
+            : '')
+        });
+        const bSite = $('#ubarSite');
+        if (bSite) bSite.addEventListener('click', () => this.siteOnizle());
+        const bTalep = $('#ubarTalep');
+        if (bTalep) bTalep.addEventListener('click', () => Talepler.listeAc('yeni'));
+      }
     }
   },
 
@@ -176,6 +206,97 @@ const Uygulama = {
     if (Arayuz._yigin.length) return;
     if ($('#kilit') && !$('#kilit').classList.contains('gizli')) return;
     this.ciz();
+  },
+
+  /** Alt menüdeki bildirim rozetleri */
+  rozetleriCiz() {
+    const panelTab = $('#tabbar .tab[data-git="panel"]');
+    if (!panelTab) return;
+    const eski = $('.tab-rozet', panelTab);
+    if (eski) eski.remove();
+    const n = Veri.yoneticiMi() ? Hesap.yeniTalepler().length : 0;
+    if (n) {
+      const r = document.createElement('span');
+      r.className = 'tab-rozet';
+      r.textContent = n > 9 ? '9+' : n;
+      panelTab.appendChild(r);
+    }
+  },
+
+  /** Yönetici siteyi ziyaretçi gözüyle görsün */
+  siteOnizle() {
+    document.body.classList.add('ziyaretci');
+    $('#ubar').classList.add('gizli');
+    $('#tabbar').classList.add('gizli');
+    this.aktif = 'anasayfa';
+    this.ciz();
+    window.scrollTo(0, 0);
+
+    // Panele dönüş butonu
+    const don = document.createElement('button');
+    don.className = 'btn btn-ana';
+    don.id = 'siteDon';
+    don.style.cssText = 'position:fixed;top:calc(14px + env(safe-area-inset-top));right:14px;z-index:60;height:40px;padding:0 16px;font-size:13.5px;box-shadow:var(--golge-3)';
+    don.innerHTML = `${ikon('geri','ikon-s')} Panele dön`;
+    don.addEventListener('click', () => {
+      don.remove();
+      this.uygulamayiGoster();
+    });
+    document.body.appendChild(don);
+  },
+
+  /* ═══════════ YÖNETİCİ GİRİŞİ ═══════════ */
+
+  yoneticiGirisi() {
+    const govde = `
+      <div class="giris-kutu">
+        <p class="kucuk sonuk ortala" style="margin-bottom:20px;line-height:1.55">
+          Bu alan yalnızca stüdyo yöneticisi içindir.</p>
+        <div class="alan">
+          <label class="alan-etiket" for="ygMail">E-posta</label>
+          <input class="girdi" id="ygMail" type="email" inputmode="email" autocomplete="username" placeholder="ornek@mail.com">
+        </div>
+        <div class="alan">
+          <label class="alan-etiket" for="ygSifre">Şifre</label>
+          <input class="girdi" id="ygSifre" type="password" autocomplete="current-password" placeholder="••••••••">
+        </div>
+        <div id="ygHata" class="mini r-kirmizi ortala" style="min-height:18px;margin:8px 0"></div>
+        <button class="btn btn-ana btn-tam" id="ygGir">Giriş yap</button>
+      </div>
+      <div style="height:14px"></div>`;
+
+    const c = Arayuz.cekmece({ baslik: 'Yönetici Girişi', govde, solMetin: 'Kapat' });
+
+    const gir = async () => {
+      const e = $('#ygMail', c.kutu).value.trim();
+      const p = $('#ygSifre', c.kutu).value;
+      const hata = $('#ygHata', c.kutu);
+      const btn = $('#ygGir', c.kutu);
+
+      if (!e || !p) { hata.textContent = 'E-posta ve şifre gerekli'; return; }
+      btn.disabled = true; btn.textContent = 'Giriş yapılıyor…';
+      hata.textContent = '';
+
+      try {
+        await Veri.girisYap(e, p);
+        location.reload();
+      } catch (err) {
+        console.error(err);
+        const mesajlar = {
+          'auth/invalid-credential': 'E-posta veya şifre hatalı',
+          'auth/wrong-password':     'Şifre hatalı',
+          'auth/user-not-found':     'Bu e-posta ile kullanıcı bulunamadı',
+          'auth/invalid-email':      'Geçersiz e-posta adresi',
+          'auth/too-many-requests':  'Çok fazla deneme — biraz bekleyin',
+          'auth/network-request-failed': 'İnternet bağlantısı yok'
+        };
+        hata.textContent = mesajlar[err.code] || 'Giriş başarısız';
+        btn.disabled = false; btn.textContent = 'Giriş yap';
+      }
+    };
+
+    $('#ygGir', c.kutu).addEventListener('click', gir);
+    $('#ygSifre', c.kutu).addEventListener('keydown', e => { if (e.key === 'Enter') gir(); });
   },
 
   /* ═══════════ MÜŞTERİ MENÜSÜ ═══════════ */

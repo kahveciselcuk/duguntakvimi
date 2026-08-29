@@ -205,6 +205,16 @@ function sablonDoldur(metin, degerler) {
     degerler[k] !== undefined && degerler[k] !== '' ? degerler[k] : '—');
 }
 
+/** Öğeye yumuşakça kaydır — desteklenmeyen ortamda sessizce atlar */
+function kaydir(el, konum = 'start') {
+  if (!el) return;
+  try {
+    if (typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ behavior: 'smooth', block: konum });
+    }
+  } catch (e) { /* önemsiz */ }
+}
+
 /** Basit gecikmeli çağrı (arama kutusu için) */
 function geciktir(fn, ms = 220) {
   let z;

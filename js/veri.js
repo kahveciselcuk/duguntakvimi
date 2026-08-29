@@ -3,22 +3,34 @@
    Firebase Realtime Database + yerel (localStorage) yedek
    ═══════════════════════════════════════════════════════════ */
 
-const KOLEKSIYONLAR = ['musteriler', 'etkinlikler', 'odemeler', 'taksitler', 'giderler', 'randevular'];
+/* Yöneticiye özel (giriş gerektiren) koleksiyonlar */
+const KOLEKSIYONLAR = ['musteriler', 'etkinlikler', 'odemeler', 'taksitler',
+                       'giderler', 'randevular', 'talepler', 'kapaliGunler'];
 
 const Veri = {
   mod: 'yerel',            // 'yerel' | 'bulut'
   durum: 'yerel',          // 'yerel' | 'baglaniyor' | 'cevrimici' | 'hata'
+  rol: 'ziyaretci',        // 'ziyaretci' | 'yonetici'
   hazir: false,
   db: null,
   kullanici: null,
 
+  /* Yöneticiye özel veriler */
   d: {
-    musteriler:  {},
-    etkinlikler: {},
-    odemeler:    {},
-    taksitler:   {},
-    giderler:    {},
-    randevular:  {}
+    musteriler:   {},
+    etkinlikler:  {},
+    odemeler:     {},
+    taksitler:    {},
+    giderler:     {},
+    randevular:   {},
+    talepler:     {},
+    kapaliGunler: {}
+  },
+
+  /* Herkese açık veriler: site içeriği ve dolu gün listesi */
+  genel: {
+    icerik: {},
+    doluGunler: {}
   },
 
   _dinleyiciler: [],
@@ -27,6 +39,8 @@ const Veri = {
   dinle(fn) { this._dinleyiciler.push(fn); return () => this.dinlemeyiBirak(fn); },
   dinlemeyiBirak(fn) { this._dinleyiciler = this._dinleyiciler.filter(f => f !== fn); },
   yayinla() { this._dinleyiciler.forEach(f => { try { f(); } catch (e) { console.error(e); } }); },
+
+  yoneticiMi() { return this.rol === 'yonetici'; },
 
   /* ---------- Başlatma ---------- */
   bulutAyarliMi() {
@@ -40,8 +54,10 @@ const Veri = {
     this.yereldenYukle();
 
     if (!this.bulutAyarliMi()) {
+      // Bulut yok: tek kullanıcılı yerel mod, yönetici sayılır
       this.mod = 'yerel';
       this.durum = 'yerel';
+      this.rol = 'yonetici';
       this.hazir = true;
       this.yayinla();
       return;
@@ -55,29 +71,69 @@ const Veri = {
       if (!firebase.apps.length) firebase.initializeApp(FIREBASE_AYAR);
       this.db = firebase.database();
 
-      if (FIREBASE_GIRIS_ZORUNLU) {
-        await new Promise(coz => {
-          firebase.auth().onAuthStateChanged(k => {
-            this.kullanici = k;
-            coz();
-          });
-        });
-        if (!this.kullanici) {
-          // Giriş ekranı uygulama.js tarafından gösterilir
-          this.durum = 'giris';
-          this.hazir = true;
-          this.yayinla();
-          return;
-        }
-      }
+      // Oturum durumunu bekle
+      const k = await new Promise(coz => {
+        const birak = firebase.auth().onAuthStateChanged(u => { birak(); coz(u); });
+      });
 
-      await this.bulutuBagla();
+      this.kullanici = k;
+      this.rol = (k && !k.isAnonymous) ? 'yonetici' : 'ziyaretci';
+
+      // Oturum sonradan değişirse (giriş / çıkış) sayfayı tazele
+      firebase.auth().onAuthStateChanged(u => {
+        const yeniRol = (u && !u.isAnonymous) ? 'yonetici' : 'ziyaretci';
+        if (yeniRol !== this.rol) location.reload();
+      });
+
+      await this.genelDinle();
+
+      if (this.yoneticiMi()) {
+        await this.bulutuBagla();
+      } else {
+        // Ziyaretçi: talep yazabilmek için anonim oturum aç
+        if (!k) {
+          try { await firebase.auth().signInAnonymously(); }
+          catch (e) { console.warn('Anonim oturum açılamadı:', e.code || e); }
+        }
+        this.durum = 'cevrimici';
+        this.hazir = true;
+        this.yayinla();
+      }
     } catch (e) {
       console.error('Firebase bağlantı hatası:', e);
       this.mod = 'yerel';
       this.durum = 'hata';
+      this.rol = 'ziyaretci';
       this.hazir = true;
       this.yayinla();
+    }
+  },
+
+  /** Herkese açık düğüm: site içeriği + dolu günler */
+  genelDinle() {
+    return new Promise(coz => {
+      let ilk = true;
+      this.db.ref(`${VERI_KOK}/genel`).on('value', anlik => {
+        const v = anlik.val() || {};
+        this.genel.icerik = v.icerik || {};
+        this.genel.doluGunler = v.doluGunler || {};
+        if (typeof Icerik !== 'undefined') Icerik.tazele();
+        this.yayinla();
+        if (ilk) { ilk = false; coz(); }
+      }, hata => {
+        console.warn('Genel veri okunamadı:', hata);
+        if (ilk) { ilk = false; coz(); }
+      });
+    });
+  },
+
+  /** Herkese açık düğüme yazar (yalnızca yönetici) */
+  genelYaz(anahtar, deger) {
+    this.genel[anahtar] = deger;
+    this.yayinla();
+    if (this.mod === 'bulut' && this.db && this.yoneticiMi()) {
+      this.db.ref(`${VERI_KOK}/genel/${anahtar}`).set(deger)
+        .catch(e => console.error('Genel yazma hatası:', e));
     }
   },
 
@@ -127,7 +183,11 @@ const Veri = {
         this.yerelYedekle();
         this.hazir = true;
         this.yayinla();
-        if (ilk) { ilk = false; coz(); }
+        if (ilk) {
+          ilk = false;
+          this.doluGunleriGuncelle();
+          coz();
+        }
       }, hata => {
         console.error('Veri okuma hatası:', hata);
         this.durum = 'hata';
@@ -137,13 +197,69 @@ const Veri = {
     });
   },
 
+  /* ---------- Dolu gün aynası ----------
+     Çekimler + elle kapatılan günler, herkese açık düğüme yazılır.
+     Ziyaretçi sadece "dolu" bilgisini görür; kimin olduğunu göremez. */
+  doluGunleriHesapla() {
+    const g = {};
+    Object.values(this.d.etkinlikler || {}).forEach(e => { if (e.tarih) g[e.tarih] = true; });
+    Object.keys(this.d.kapaliGunler || {}).forEach(iso => { g[iso] = true; });
+    return g;
+  },
+
+  doluGunleriGuncelle() {
+    if (!this.yoneticiMi()) return;
+    const yeni = this.doluGunleriHesapla();
+    const eski = this.genel.doluGunler || {};
+    const ayni = Object.keys(yeni).length === Object.keys(eski).length
+              && Object.keys(yeni).every(k => eski[k]);
+    if (ayni) return;
+    this.genelYaz('doluGunler', yeni);
+  },
+
+  gunKapali(iso) { return !!(this.d.kapaliGunler || {})[iso]; },
+
+  gunKapat(iso, sebep = '') {
+    this.yaz('kapaliGunler', { id: iso, tarih: iso, sebep });
+    this.doluGunleriGuncelle();
+  },
+
+  gunAc(iso) {
+    this.sil('kapaliGunler', iso);
+    this.doluGunleriGuncelle();
+  },
+
+  /** Ziyaretçinin gönderdiği randevu talebi (giriş gerektirmez) */
+  async talepGonder(talep) {
+    const id = yeniId();
+    const kayit = {
+      ...talep,
+      id,
+      durum: 'yeni',
+      olusturma: Date.now(),
+      olusturmaTarihi: bugunIso()
+    };
+    Object.keys(kayit).forEach(k => { if (kayit[k] === undefined || kayit[k] === '') delete kayit[k]; });
+
+    if (this.mod === 'bulut' && this.db) {
+      await this.db.ref(`${VERI_KOK}/talepler/${id}`).set(kayit);
+    } else {
+      this.d.talepler[id] = kayit;
+      this.yerelYedekle();
+    }
+    this.yayinla();
+    return id;
+  },
+
   async girisYap(eposta, sifre) {
     if (!this.bulutAyarliMi()) throw new Error('Firebase ayarlanmamış');
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_AYAR);
+    // Anonim oturum varsa önce kapat
+    const mevcut = firebase.auth().currentUser;
+    if (mevcut && mevcut.isAnonymous) { try { await firebase.auth().signOut(); } catch (e) {} }
     const s = await firebase.auth().signInWithEmailAndPassword(eposta, sifre);
     this.kullanici = s.user;
-    this.db = firebase.database();
-    await this.bulutuBagla();
+    this.rol = 'yonetici';
     return s.user;
   },
 
@@ -190,6 +306,7 @@ const Veri = {
       this.db.ref(`${VERI_KOK}/${kol}/${id}`).set(kayit)
         .catch(e => { console.error('Yazma hatası:', e); Arayuz.bildir('Buluta yazılamadı', 'hata'); });
     }
+    if (kol === 'etkinlikler') this.doluGunleriGuncelle();
     return id;
   },
 
@@ -201,6 +318,7 @@ const Veri = {
       this.db.ref(`${VERI_KOK}/${kol}/${id}`).remove()
         .catch(e => console.error('Silme hatası:', e));
     }
+    if (kol === 'etkinlikler') this.doluGunleriGuncelle();
   },
 
   /** Müşteriyi ve ona bağlı tüm kayıtları siler */
@@ -451,6 +569,24 @@ const Hesap = {
       say[k] = (say[k] || 0) + 1;
     });
     return Object.entries(say).sort((a, b) => b[1] - a[1]);
+  },
+
+  /* ---------- Randevu talepleri ---------- */
+
+  talepler(durum) {
+    let l = Veri.liste('talepler');
+    if (durum) l = l.filter(t => (t.durum || 'yeni') === durum);
+    return l.sort((a, b) => (b.olusturma || 0) - (a.olusturma || 0));
+  },
+
+  yeniTalepler() { return this.talepler('yeni'); },
+
+  /** Bir gün ziyaretçiye dolu görünüyor mu? */
+  gunDolu(iso) {
+    if (Veri.yoneticiMi()) {
+      return this.gununEtkinlikleri(iso).length > 0 || Veri.gunKapali(iso);
+    }
+    return !!(Veri.genel.doluGunler || {})[iso];
   },
 
   /** Genel toplamlar */

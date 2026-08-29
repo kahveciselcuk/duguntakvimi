@@ -27,7 +27,7 @@ const Panel = {
     const genel = Hesap.genel();
     const toplamKayit = Veri.liste('musteriler').length;
 
-    if (!toplamKayit) {
+    if (!toplamKayit && !Hesap.talepler().length) {
       kok.innerHTML = `<div class="sayfa">
         ${Arayuz.bosDurum({
           ikon: 'kamera',
@@ -42,6 +42,11 @@ const Panel = {
 
     /* --- Uyarılar --- */
     let uyarilar = '';
+    const yeniTalep = Hesap.yeniTalepler();
+    if (yeniTalep.length) {
+      uyarilar += `<button class="uyari uyari-yesil" id="uTalep" style="width:100%;text-align:left;margin-bottom:8px">
+        ${ikon('takvim','ikon-s')}<div><b>${yeniTalep.length} yeni randevu talebi</b> — siteden geldi, dokun ve incele.</div></button>`;
+    }
     if (geciken.length) {
       const t = geciken.reduce((s, x) => s + sayi(x.tutar), 0);
       uyarilar += `<button class="uyari uyari-kirmizi" id="uGeciken" style="width:100%;text-align:left;margin-bottom:8px">
@@ -135,6 +140,7 @@ const Panel = {
         </div>
 
         ${uyarilar}
+        ${Talepler.panelHtml()}
 
         <div class="stat-izgara">
           ${Arayuz.stat('Bu ay çekim', ayOzet.cekimSayisi, ayOzet.cekimSayisi ? 'kayıtlı' : 'planlanmadı')}
@@ -153,6 +159,7 @@ const Panel = {
           <button class="btn btn-hayalet" id="hCekim">${ikon('kamera','ikon-s')} Çekim</button>
           <button class="btn btn-hayalet" id="hOdeme">${ikon('kasa','ikon-s')} Ödeme al</button>
           <button class="btn btn-hayalet" id="hMusait">${ikon('takvim','ikon-s')} Müsait mi?</button>
+          <button class="btn btn-hayalet" id="hSite" style="grid-column:1 / -1">${ikon('kamera','ikon-s')} Siteyi ziyaretçi gözüyle gör</button>
         </div>
       </div>`;
 
@@ -167,6 +174,13 @@ const Panel = {
     bagla('#hOdeme',   () => Finans.odemeFormu());
     bagla('#hMusait',  () => { Uygulama.git('takvim'); setTimeout(() => Takvim.musaitlikKontrol(), 260); });
     bagla('#pTakvim',  () => Uygulama.git('takvim'));
+    bagla('#hSite',    () => Uygulama.siteOnizle());
+
+    bagla('#uTalep',      () => Talepler.listeAc('yeni'));
+    bagla('#tumTalepler', () => Talepler.listeAc('yeni'));
+    bagla('#dahaTalep',   () => Talepler.listeAc('yeni'));
+    $$('[data-talep]', kok).forEach(b =>
+      b.addEventListener('click', () => Talepler.detayAc(b.dataset.talep)));
 
     bagla('#uGeciken', () => { Finans.sekme = 'alacak'; Uygulama.git('finans'); });
     bagla('#uTakilan', () => { Musteri.filtre = 'surecte'; Uygulama.git('musteriler'); });
