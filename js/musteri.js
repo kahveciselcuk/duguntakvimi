@@ -618,10 +618,10 @@ const Musteri = {
               <div class="satir-alt">${m.email ? 'Müşteri davetli olarak eklenir' : 'Etkinlik olarak eklenir'}</div></div>
             ${ikon('ileri','ikon-s satir-ok')}
           </button>
-          <button class="satir" id="mtMail" style="min-height:52px">
-            <span class="kpi-ikon">${ikon('mail','ikon-s')}</span>
-            <div class="satir-ic"><div class="satir-bas" style="font-size:13.5px">Onay e-postası gönder</div>
-              <div class="satir-alt">${m.email ? kacis(m.email) : 'E-posta adresi yok'}</div></div>
+          <button class="satir" id="mtWaOnay" style="min-height:52px">
+            <span class="kpi-ikon yesil">${ikon('wa','ikon-s')}</span>
+            <div class="satir-ic"><div class="satir-bas" style="font-size:13.5px">WhatsApp'tan onay gönder</div>
+              <div class="satir-alt">Çekim bilgileri + takip bağlantısı</div></div>
             ${ikon('ileri','ikon-s satir-ok')}
           </button>` : ''}
       </div>`;
@@ -696,14 +696,7 @@ const Musteri = {
     bagla('#mtOnizle', () => window.open(takipLinki(m.takipKodu), '_blank'));
     bagla('#mtBelge',  () => { if (yakinE) Belge.onayBelgesi(m, yakinE); });
     bagla('#mtTakvim', () => { if (yakinE) Belge.googleTakvimeEkle(m, yakinE); });
-    bagla('#mtMail',   async () => {
-      if (!Bildirim.ayarliMi()) { Arayuz.bildir('E-posta ayarlanmamış — Ayarlar → E-posta', 'hata', 4500); return; }
-      if (!yakinE) return;
-      Arayuz.bildir('Gönderiliyor…');
-      const r = await Bildirim.onayGonder(m, yakinE);
-      Arayuz.bildir(r.musteri || r.studyo ? 'E-posta gönderildi' : 'Gönderilemedi',
-                    r.musteri || r.studyo ? 'basari' : 'hata');
-    });
+    bagla('#mtWaOnay', () => { if (yakinE) Belge.whatsappOnay(m, yakinE); });
 
     $$('[data-ara]', kok).forEach(b => b.addEventListener('click', () => ac.tel(b.dataset.ara)));
     $$('[data-mail]', kok).forEach(b => b.addEventListener('click', () => ac.mail(b.dataset.mail)));

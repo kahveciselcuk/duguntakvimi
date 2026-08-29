@@ -64,7 +64,7 @@ const Bildirim = {
 
     const sonuc = { musteri: false, studyo: false };
 
-    if (m.email) {
+    if (m.email && EPOSTA_AYAR.musteriyeGonder === true) {
       sonuc.musteri = await this.gonder({
         ...ortak,
         alici: m.email,

@@ -117,7 +117,10 @@ const Ayarlar = {
               <div class="senk ${Bildirim.ayarliMi() ? 'cevrimici' : 'yerel'}" style="margin-top:5px">
                 <span class="nokta"></span>${Bildirim.ayarliMi()
                   ? kacis((EPOSTA_AYAR.studyoEpostasi || '') + ' adresine bildirim gider')
-                  : 'Yeni talep ve onaylarda mail gitmiyor'}</div>
+                  : 'Yeni talep bildirimi gelmiyor'}</div>
+              <div class="mini sonuk-2" style="margin-top:6px;line-height:1.5">
+                Müşteriye otomatik mail ${EPOSTA_AYAR.musteriyeGonder ? 'gönderiliyor' : 'gönderilmiyor'} —
+                onayı WhatsApp'tan siz iletiyorsunuz.</div>
             </div>
             ${ikon('mail','ikon-l')}
           </div>

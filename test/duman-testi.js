@@ -33,7 +33,7 @@ kod = kod.replace(/document\.addEventListener\('DOMContentLoaded'[\s\S]*$/, '');
 kod += `\n;Object.assign(globalThis, { Uygulama, Veri, Hesap, Arayuz, Musteri, Etkinlik,
   Finans, Takvim, Panel, Ayarlar, Talepler, Icerik, Bildirim, Belge, GALERI,
   Raporlar, Isler, Arama, ASAMALAR, asamaAd, asamaKisa, asamaGuvenli, asamaIndex,
-  KOLEKSIYONLAR, bugunIso, isoTarih, para, sayi, tarihYaz, takipKodu, takipLinki });`;
+  KOLEKSIYONLAR, EPOSTA_AYAR, bugunIso, isoTarih, para, sayi, tarihYaz, takipKodu, takipLinki });`;
 try { window.eval(kod); }
 catch (e) { hatalar.push('Yükleme hatası: ' + e.stack); }
 
@@ -312,8 +312,14 @@ const yaz = (ad, sart) => { console.log((sart?'✓':'✗')+' '+ad); if(!sart) pr
   yaz('Takip özetinde başka müşteri yok', !JSON.stringify(ozet).includes('Ayşe'));
   yaz('Takip özetinde telefon YOK (gizlilik)', !JSON.stringify(ozet).includes('0555'));
 
-  console.log('\n--- E-posta bildirimi ---');
+  console.log('\n--- E-posta ve WhatsApp ---');
   yaz('EmailJS ayarlı değilken sessizce atlıyor', window.Bildirim.ayarliMi() === false);
+  yaz('Müşteriye otomatik mail KAPALI', window.EPOSTA_AYAR.musteriyeGonder === false);
+  const waMetin = window.Belge.onayMetni(bm, be);
+  yaz('WhatsApp onay metni üretiliyor', /onaylanm/i.test(waMetin));
+  yaz('WhatsApp metninde tarih var', waMetin.includes(window.tarihYaz(be.tarih)));
+  yaz('WhatsApp metninde takip linki var', waMetin.includes('takip='));
+  yaz('WhatsApp metninde nakit uyarısı var', /nakit/i.test(waMetin));
 
 
   /* ═══════════════ YENİ EKRANLAR ═══════════════ */

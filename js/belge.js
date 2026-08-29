@@ -89,6 +89,30 @@ const Belge = {
     dosyaIndir(`cekim-${e.tarih}.ics`, satirlar.join('\r\n'), 'text/calendar');
   },
 
+  /* ───────────── WHATSAPP ONAY MESAJI ───────────── */
+
+  onayMetni(m, e) {
+    const toplam = Hesap.paketToplam(m);
+    const kalan = Math.max(0, toplam - Hesap.odenen(m.id));
+    return [
+      `Merhaba ${Hesap.adKisa(m)},`, '',
+      `${tarihYaz(e.tarih)} tarihli ${etkinlikTipi(e.tip).ad.toLocaleLowerCase('tr')} çekiminiz onaylanmıştır.`, '',
+      e.saat ? `Saat: ${saatYaz(e.saat)}` : '',
+      e.salonAd ? `Mekan: ${e.salonAd}` : '',
+      (m.paket && m.paket.ad) ? `Paket: ${m.paket.ad}` : '',
+      toplam ? `Sözleşme: ${para(toplam)}` : '',
+      toplam && kalan ? `Kalan: ${para(kalan)}` : '',
+      '', 'Ödemeler nakit olarak alınmaktadır.',
+      m.takipKodu ? `\nÇekiminizin hangi aşamada olduğunu buradan takip edebilirsiniz:\n${takipLinki(m.takipKodu)}` : ''
+    ].filter(Boolean).join('\n');
+  },
+
+  whatsappOnay(m, e) {
+    const tel = m.gelinTel || m.damatTel;
+    if (!tel) { Arayuz.bildir('Bu müşterinin telefon numarası yok', 'hata'); return; }
+    ac.wa(tel, this.onayMetni(m, e));
+  },
+
   /* ───────────── ONAY BELGESİ ───────────── */
 
   /** Yazdırılabilir onay belgesi açar (tarayıcıdan "PDF olarak kaydet") */
@@ -186,19 +210,6 @@ const Belge = {
       setTimeout(() => { window.print(); setTimeout(temizle, 1500); }, 120);
     });
 
-    $('#blgWa', c.kutu).addEventListener('click', () => {
-      const tel = m.gelinTel || m.damatTel;
-      const mesaj = [
-        `Merhaba ${Hesap.adKisa(m)},`, '',
-        `${tarihYaz(e.tarih)} tarihli ${etkinlikTipi(e.tip).ad.toLocaleLowerCase('tr')} çekiminiz onaylanmıştır.`,
-        e.saat ? `Saat: ${saatYaz(e.saat)}` : '',
-        e.salonAd ? `Mekan: ${e.salonAd}` : '',
-        (m.paket && m.paket.ad) ? `Paket: ${m.paket.ad}` : '',
-        toplam ? `Sözleşme: ${para(toplam)} · Kalan: ${para(kalan)}` : '',
-        '', 'Ödemeler nakit olarak alınmaktadır.',
-        m.takipKodu ? `\nÇekiminizin durumunu buradan takip edebilirsiniz:\n${takipLinki(m.takipKodu)}` : ''
-      ].filter(Boolean).join('\n');
-      ac.wa(tel, mesaj);
-    });
+    $('#blgWa', c.kutu).addEventListener('click', () => this.whatsappOnay(m, e));
   }
 };

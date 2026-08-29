@@ -230,10 +230,10 @@ const Talepler = {
 
       <div class="etiket" style="margin-bottom:10px">Sırada ne yapmak istersiniz?</div>
       <div class="liste">
-        <button class="satir" id="osMail">
-          <span class="kpi-ikon vurgu">${ikon('mail','ikon-s')}</span>
-          <div class="satir-ic"><div class="satir-bas">Onay e-postası gönder</div>
-            <div class="satir-alt">${m.email ? kacis(m.email) + ' ve stüdyo adresine' : 'Müşterinin e-postası yok — sadece stüdyoya'}</div></div>
+        <button class="satir" id="osWa">
+          <span class="kpi-ikon yesil">${ikon('wa','ikon-s')}</span>
+          <div class="satir-ic"><div class="satir-bas">WhatsApp'tan onay gönder</div>
+            <div class="satir-alt">Çekim bilgileri + takip bağlantısı hazır gelir</div></div>
           ${ikon('ileri','ikon-s satir-ok')}
         </button>
         <button class="satir" id="osTakvim">
@@ -270,22 +270,7 @@ const Talepler = {
 
     const bagla = (sec, fn) => { const el = $(sec, c.kutu); if (el) el.addEventListener('click', fn); };
 
-    bagla('#osMail', async (ev) => {
-      const btn = $('#osMail', c.kutu);
-      if (!Bildirim.ayarliMi()) {
-        Arayuz.bildir('E-posta ayarlanmamış — Ayarlar → E-posta bildirimi', 'hata', 5000);
-        return;
-      }
-      btn.style.opacity = '.5'; btn.style.pointerEvents = 'none';
-      const sonuc = await Bildirim.onayGonder(m, e);
-      btn.style.opacity = ''; btn.style.pointerEvents = '';
-      if (sonuc.musteri || sonuc.studyo) {
-        const kime = [sonuc.musteri ? 'müşteriye' : '', sonuc.studyo ? 'stüdyoya' : ''].filter(Boolean).join(' ve ');
-        Arayuz.bildir(`E-posta ${kime} gönderildi`, 'basari', 3500);
-      } else {
-        Arayuz.bildir('E-posta gönderilemedi — ayarları kontrol edin', 'hata', 5000);
-      }
-    });
+    bagla('#osWa', () => Belge.whatsappOnay(m, e));
 
     bagla('#osTakvim', () => Belge.googleTakvimeEkle(m, e));
     bagla('#osIcs',    () => Belge.icsIndir(m, e));

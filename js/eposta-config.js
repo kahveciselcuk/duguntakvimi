@@ -34,5 +34,11 @@ const EPOSTA_AYAR = {
   genelAnahtar:   "",   // EmailJS Public Key
 
   /* Bildirimlerin geleceği kendi adresin */
-  studyoEpostasi: "kahveciselcuk@gmail.com"
+  studyoEpostasi: "kahveciselcuk@gmail.com",
+
+  /* Müşteriye de otomatik e-posta gitsin mi?
+     false → yalnızca sana bildirim gelir; müşteriye onayı
+             WhatsApp'tan (takip bağlantısıyla birlikte) sen gönderirsin.
+     true  → onaylayınca müşterinin adresine de mail gider. */
+  musteriyeGonder: false
 };
