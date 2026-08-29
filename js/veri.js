@@ -1,0 +1,446 @@
+/* ═══════════════════════════════════════════════════════════
+   KARE · veri.js — Veri katmanı
+   Firebase Realtime Database + yerel (localStorage) yedek
+   ═══════════════════════════════════════════════════════════ */
+
+const KOLEKSIYONLAR = ['musteriler', 'etkinlikler', 'odemeler', 'taksitler', 'giderler', 'randevular'];
+
+const Veri = {
+  mod: 'yerel',            // 'yerel' | 'bulut'
+  durum: 'yerel',          // 'yerel' | 'baglaniyor' | 'cevrimici' | 'hata'
+  hazir: false,
+  db: null,
+  kullanici: null,
+
+  d: {
+    musteriler:  {},
+    etkinlikler: {},
+    odemeler:    {},
+    taksitler:   {},
+    giderler:    {},
+    randevular:  {}
+  },
+
+  _dinleyiciler: [],
+
+  /* ---------- Abonelik ---------- */
+  dinle(fn) { this._dinleyiciler.push(fn); return () => this.dinlemeyiBirak(fn); },
+  dinlemeyiBirak(fn) { this._dinleyiciler = this._dinleyiciler.filter(f => f !== fn); },
+  yayinla() { this._dinleyiciler.forEach(f => { try { f(); } catch (e) { console.error(e); } }); },
+
+  /* ---------- Başlatma ---------- */
+  bulutAyarliMi() {
+    return typeof FIREBASE_AYAR !== 'undefined'
+        && !!FIREBASE_AYAR.databaseURL
+        && !!FIREBASE_AYAR.apiKey
+        && typeof firebase !== 'undefined';
+  },
+
+  async baslat() {
+    this.yereldenYukle();
+
+    if (!this.bulutAyarliMi()) {
+      this.mod = 'yerel';
+      this.durum = 'yerel';
+      this.hazir = true;
+      this.yayinla();
+      return;
+    }
+
+    this.mod = 'bulut';
+    this.durum = 'baglaniyor';
+    this.yayinla();
+
+    try {
+      if (!firebase.apps.length) firebase.initializeApp(FIREBASE_AYAR);
+      this.db = firebase.database();
+
+      if (FIREBASE_GIRIS_ZORUNLU) {
+        await new Promise(coz => {
+          firebase.auth().onAuthStateChanged(k => {
+            this.kullanici = k;
+            coz();
+          });
+        });
+        if (!this.kullanici) {
+          // Giriş ekranı uygulama.js tarafından gösterilir
+          this.durum = 'giris';
+          this.hazir = true;
+          this.yayinla();
+          return;
+        }
+      }
+
+      await this.bulutuBagla();
+    } catch (e) {
+      console.error('Firebase bağlantı hatası:', e);
+      this.mod = 'yerel';
+      this.durum = 'hata';
+      this.hazir = true;
+      this.yayinla();
+    }
+  },
+
+  async bulutuBagla() {
+    const kok = this.db.ref(VERI_KOK);
+
+    // Bağlantı durumu takibi
+    this.db.ref('.info/connected').on('value', s => {
+      const bagli = s.val() === true;
+      if (this.mod === 'bulut') {
+        this.durum = bagli ? 'cevrimici' : 'yerel';
+        this.yayinla();
+      }
+    });
+
+    // İlk yükleme + canlı senkron
+    await new Promise((coz, red) => {
+      let ilk = true;
+      kok.on('value', anlik => {
+        const v = anlik.val() || {};
+        KOLEKSIYONLAR.forEach(k => { this.d[k] = v[k] || {}; });
+        this.yerelYedekle();
+        this.hazir = true;
+        this.yayinla();
+        if (ilk) { ilk = false; coz(); }
+      }, hata => {
+        console.error('Veri okuma hatası:', hata);
+        this.durum = 'hata';
+        this.yayinla();
+        if (ilk) { ilk = false; red(hata); }
+      });
+    });
+  },
+
+  async girisYap(eposta, sifre) {
+    if (!this.bulutAyarliMi()) throw new Error('Firebase ayarlanmamış');
+    if (!firebase.apps.length) firebase.initializeApp(FIREBASE_AYAR);
+    const s = await firebase.auth().signInWithEmailAndPassword(eposta, sifre);
+    this.kullanici = s.user;
+    this.db = firebase.database();
+    await this.bulutuBagla();
+    return s.user;
+  },
+
+  async cikisYap() {
+    if (typeof firebase !== 'undefined' && firebase.apps.length) {
+      await firebase.auth().signOut();
+    }
+    location.reload();
+  },
+
+  /* ---------- Yerel depolama ---------- */
+  yereldenYukle() {
+    try {
+      const ham = localStorage.getItem('kare.veri');
+      if (ham) {
+        const v = JSON.parse(ham);
+        KOLEKSIYONLAR.forEach(k => { this.d[k] = v[k] || {}; });
+      }
+    } catch (e) { console.warn('Yerel veri okunamadı:', e); }
+  },
+
+  yerelYedekle() {
+    try {
+      localStorage.setItem('kare.veri', JSON.stringify(this.d));
+    } catch (e) { console.warn('Yerel kayıt başarısız:', e); }
+  },
+
+  /* ---------- CRUD ---------- */
+
+  /** Kayıt ekler veya günceller. id yoksa üretir. Kaydın id'sini döndürür. */
+  yaz(kol, nesne) {
+    const id = nesne.id || yeniId();
+    const kayit = { ...nesne, id, guncelleme: Date.now() };
+    if (!kayit.olusturma) kayit.olusturma = Date.now();
+
+    // undefined değerler Firebase'i hata verdirir — temizle
+    Object.keys(kayit).forEach(k => { if (kayit[k] === undefined) delete kayit[k]; });
+
+    this.d[kol][id] = kayit;
+    this.yerelYedekle();
+    this.yayinla();
+
+    if (this.mod === 'bulut' && this.db) {
+      this.db.ref(`${VERI_KOK}/${kol}/${id}`).set(kayit)
+        .catch(e => { console.error('Yazma hatası:', e); Arayuz.bildir('Buluta yazılamadı', 'hata'); });
+    }
+    return id;
+  },
+
+  sil(kol, id) {
+    delete this.d[kol][id];
+    this.yerelYedekle();
+    this.yayinla();
+    if (this.mod === 'bulut' && this.db) {
+      this.db.ref(`${VERI_KOK}/${kol}/${id}`).remove()
+        .catch(e => console.error('Silme hatası:', e));
+    }
+  },
+
+  /** Müşteriyi ve ona bağlı tüm kayıtları siler */
+  musteriSil(mid) {
+    ['etkinlikler', 'odemeler', 'taksitler', 'giderler', 'randevular'].forEach(kol => {
+      Object.values(this.d[kol])
+        .filter(x => x.musteriId === mid)
+        .forEach(x => this.sil(kol, x.id));
+    });
+    this.sil('musteriler', mid);
+  },
+
+  al(kol, id) { return this.d[kol][id] || null; },
+
+  liste(kol, filtre) {
+    const a = Object.values(this.d[kol] || {});
+    return filtre ? a.filter(filtre) : a;
+  },
+
+  /* ---------- Toplu içe/dışa aktarma ---------- */
+  disaAktar() {
+    return JSON.stringify({
+      surum: 1,
+      tarih: new Date().toISOString(),
+      veri: this.d
+    }, null, 2);
+  },
+
+  async iceAktar(json, birlestir = true) {
+    const p = JSON.parse(json);
+    const gelen = p.veri || p;
+    KOLEKSIYONLAR.forEach(kol => {
+      if (!gelen[kol]) return;
+      if (!birlestir) this.d[kol] = {};
+      Object.values(gelen[kol]).forEach(kayit => {
+        if (kayit && kayit.id) this.d[kol][kayit.id] = kayit;
+      });
+    });
+    this.yerelYedekle();
+    this.yayinla();
+    if (this.mod === 'bulut' && this.db) {
+      await this.db.ref(VERI_KOK).update(this.d);
+    }
+  },
+
+  async hepsiniSil() {
+    KOLEKSIYONLAR.forEach(k => { this.d[k] = {}; });
+    this.yerelYedekle();
+    this.yayinla();
+    if (this.mod === 'bulut' && this.db) await this.db.ref(VERI_KOK).remove();
+  }
+};
+
+/* ═══════════════════════════════════════════════
+   Hesaplamalar — türetilmiş veriler
+   ═══════════════════════════════════════════════ */
+const Hesap = {
+
+  /** Müşterinin görünen adı: "Ayşe & Mehmet Yılmaz" */
+  ad(m) {
+    if (!m) return '—';
+    const g = [m.gelinAd, m.gelinSoyad].filter(Boolean).join(' ').trim();
+    const dm = [m.damatAd, m.damatSoyad].filter(Boolean).join(' ').trim();
+    if (g && dm) {
+      // Soyadlar aynıysa tekrar etme
+      if (m.gelinSoyad && m.gelinSoyad === m.damatSoyad) {
+        return `${m.gelinAd} & ${m.damatAd} ${m.damatSoyad}`;
+      }
+      return `${g} & ${dm}`;
+    }
+    return g || dm || 'İsimsiz kayıt';
+  },
+
+  adKisa(m) {
+    if (!m) return '—';
+    const a = [m.gelinAd, m.damatAd].filter(Boolean);
+    return a.length ? a.join(' & ') : this.ad(m);
+  },
+
+  harfler(m) {
+    if (!m) return '?';
+    if (m.gelinAd && m.damatAd) {
+      return (m.gelinAd[0] + m.damatAd[0]).toLocaleUpperCase('tr');
+    }
+    return basHarf(m.gelinAd || m.damatAd, m.gelinSoyad || m.damatSoyad);
+  },
+
+  /** Sözleşme toplamı = kalemler − indirim */
+  paketToplam(m) {
+    if (!m || !m.paket) return 0;
+    const kalemler = m.paket.kalemler || [];
+    const brut = kalemler.reduce((t, k) => t + (sayi(k.adet) || 1) * sayi(k.fiyat), 0);
+    return Math.max(0, brut - sayi(m.paket.indirim));
+  },
+
+  odemeler(mid)  { return Veri.liste('odemeler',  o => o.musteriId === mid); },
+  taksitler(mid) { return Veri.liste('taksitler', t => t.musteriId === mid); },
+  giderler(mid)  { return Veri.liste('giderler',  g => g.musteriId === mid); },
+  etkinlikler(mid) {
+    return Veri.liste('etkinlikler', e => e.musteriId === mid)
+      .sort((a, b) => String(a.tarih).localeCompare(String(b.tarih)));
+  },
+  randevular(mid) {
+    return Veri.liste('randevular', r => r.musteriId === mid)
+      .sort((a, b) => String(a.tarih).localeCompare(String(b.tarih)));
+  },
+
+  odenen(mid) { return this.odemeler(mid).reduce((t, o) => t + sayi(o.tutar), 0); },
+
+  gider(mid) {
+    let t = this.giderler(mid).reduce((s, g) => s + sayi(g.tutar), 0);
+    // Etkinliklere atanmış ekip hakedişleri de gider sayılır
+    this.etkinlikler(mid).forEach(e => {
+      (e.ekip || []).forEach(k => { t += sayi(k.hakedis); });
+    });
+    return t;
+  },
+
+  kalan(mid) {
+    const m = Veri.al('musteriler', mid);
+    return this.paketToplam(m) - this.odenen(mid);
+  },
+
+  kar(mid) { return this.paketToplam(Veri.al('musteriler', mid)) - this.gider(mid); },
+
+  /** Vadesi geçmiş ve henüz ödenmemiş taksitler */
+  gecikenTaksitler(mid) {
+    const b = bugunIso();
+    return this.taksitler(mid).filter(t => !t.odendi && t.tarih && t.tarih < b);
+  },
+
+  /** Müşterinin en yakın gelecek etkinliği (yoksa en son geçmiş) */
+  yakinEtkinlik(mid) {
+    const hepsi = this.etkinlikler(mid);
+    const b = bugunIso();
+    return hepsi.find(e => e.tarih >= b) || hepsi.at(-1) || null;
+  },
+
+  /** İş akışı ilerlemesi 0–1 */
+  ilerleme(m) {
+    const i = asamaIndex(m && m.asama);
+    if (i < 0) return 0;
+    return (i + 1) / ASAMALAR.length;
+  },
+
+  /* ---------- Global listeler ---------- */
+
+  /** Tüm etkinlikler, tarih sıralı */
+  tumEtkinlikler() {
+    return Veri.liste('etkinlikler')
+      .sort((a, b) => String(a.tarih).localeCompare(String(b.tarih)) ||
+                      String(a.saat || '').localeCompare(String(b.saat || '')));
+  },
+
+  /** Belirli gündeki etkinlikler */
+  gununEtkinlikleri(iso) {
+    return this.tumEtkinlikler().filter(e => e.tarih === iso);
+  },
+
+  gununRandevulari(iso) {
+    return Veri.liste('randevular', r => r.tarih === iso)
+      .sort((a, b) => String(a.saat || '').localeCompare(String(b.saat || '')));
+  },
+
+  /** Önümüzdeki N gün içindeki çekimler */
+  yaklasanEtkinlikler(gun = 30) {
+    const b = bugunIso();
+    const son = isoTarih(new Date(Date.now() + gun * 86400000));
+    return this.tumEtkinlikler().filter(e => e.tarih >= b && e.tarih <= son);
+  },
+
+  yaklasanRandevular(gun = 14) {
+    const b = bugunIso();
+    const son = isoTarih(new Date(Date.now() + gun * 86400000));
+    return Veri.liste('randevular', r => r.tarih >= b && r.tarih <= son)
+      .sort((a, b2) => String(a.tarih).localeCompare(String(b2.tarih)) ||
+                       String(a.saat || '').localeCompare(String(b2.saat || '')));
+  },
+
+  /** Aynı güne birden fazla etkinlik → çakışma */
+  cakismalar() {
+    const gruplar = {};
+    this.tumEtkinlikler().filter(e => e.tarih >= bugunIso()).forEach(e => {
+      (gruplar[e.tarih] = gruplar[e.tarih] || []).push(e);
+    });
+    return Object.entries(gruplar)
+      .filter(([, l]) => l.length > 1)
+      .map(([tarih, l]) => ({ tarih, etkinlikler: l }));
+  },
+
+  /** Tarih müsait mi? */
+  tarihDurumu(iso) {
+    const et = this.gununEtkinlikleri(iso);
+    const rn = this.gununRandevulari(iso);
+    return { musait: et.length === 0, etkinlikler: et, randevular: rn };
+  },
+
+  /** Borcu olan müşteriler, en yüksekten */
+  alacaklar() {
+    return Veri.liste('musteriler')
+      .filter(m => !m.arsiv)
+      .map(m => ({ m, kalan: this.kalan(m.id) }))
+      .filter(x => x.kalan > 0.5)
+      .sort((a, b) => b.kalan - a.kalan);
+  },
+
+  /** Çekimi yapılmış ama takılı kalmış işler */
+  takilanIsler(gunEsigi = 30) {
+    const b = new Date(); b.setHours(0, 0, 0, 0);
+    const sonAsama = ASAMALAR.at(-1).id;
+    return Veri.liste('musteriler').filter(m => {
+      if (m.arsiv || m.asama === sonAsama) return false;
+      const i = asamaIndex(m.asama);
+      if (i < asamaIndex('cekim')) return false;      // henüz çekim olmamış
+      const t = (m.asamaTarih || {})[m.asama];
+      if (!t) return false;
+      return Math.round((b - tarihCoz(t)) / 86400000) >= gunEsigi;
+    }).map(m => ({
+      m,
+      gun: Math.round((b - tarihCoz((m.asamaTarih || {})[m.asama])) / 86400000)
+    })).sort((a, b2) => b2.gun - a.gun);
+  },
+
+  /** Belirli ay için özet: YYYY-MM */
+  ayOzeti(ay) {
+    const et = this.tumEtkinlikler().filter(e => String(e.tarih).startsWith(ay));
+    const od = Veri.liste('odemeler', o => String(o.tarih).startsWith(ay));
+    const gd = Veri.liste('giderler', g => String(g.tarih).startsWith(ay));
+    const tahsilat = od.reduce((t, o) => t + sayi(o.tutar), 0);
+    const gider = gd.reduce((t, g) => t + sayi(g.tutar), 0);
+    // O ay yapılan çekimlerin ekip hakedişleri
+    const ekipGider = et.reduce((t, e) => t + (e.ekip || []).reduce((s, k) => s + sayi(k.hakedis), 0), 0);
+    return {
+      ay,
+      cekimSayisi: et.length,
+      tahsilat,
+      gider: gider + ekipGider,
+      net: tahsilat - gider - ekipGider,
+      etkinlikler: et
+    };
+  },
+
+  /** Kaynak dağılımı: müşteriler nereden geliyor */
+  kaynakDagilimi() {
+    const say = {};
+    Veri.liste('musteriler').forEach(m => {
+      const k = m.kaynak || 'Belirtilmemiş';
+      say[k] = (say[k] || 0) + 1;
+    });
+    return Object.entries(say).sort((a, b) => b[1] - a[1]);
+  },
+
+  /** Genel toplamlar */
+  genel() {
+    const musteriler = Veri.liste('musteriler').filter(m => !m.arsiv);
+    let sozlesme = 0, odenen = 0;
+    musteriler.forEach(m => {
+      sozlesme += this.paketToplam(m);
+      odenen += this.odenen(m.id);
+    });
+    return {
+      musteriSayisi: musteriler.length,
+      sozlesme,
+      odenen,
+      alacak: sozlesme - odenen
+    };
+  }
+};

@@ -1,0 +1,196 @@
+/* ═══════════════════════════════════════════════
+   KARE · base.css
+   Tasarım değişkenleri, sıfırlama, tipografi
+   ═══════════════════════════════════════════════ */
+
+/* ---------- Renk paleti: Koyu tema (varsayılan) ---------- */
+:root,
+:root[data-tema="koyu"] {
+  --zemin:        #0e0e12;
+  --zemin-2:      #16161c;
+  --yuzey:        #1c1c24;
+  --yuzey-2:      #24242e;
+  --yuzey-3:      #2e2e3a;
+  --cizgi:        #2a2a35;
+  --cizgi-soft:   #21212a;
+
+  --metin:        #f2f0ec;
+  --metin-2:      #a9a6b3;
+  --metin-3:      #6f6c7a;
+
+  --vurgu:        #d9b673;   /* şampanya altını */
+  --vurgu-koyu:   #b8974f;
+  --vurgu-soft:   rgba(217,182,115,.14);
+  --vurgu-metin:  #1a1509;
+
+  --yesil:        #5fbf8c;
+  --yesil-soft:   rgba(95,191,140,.14);
+  --kirmizi:      #e5705f;
+  --kirmizi-soft: rgba(229,112,95,.14);
+  --sari:         #e8b93f;
+  --sari-soft:    rgba(232,185,63,.14);
+  --mavi:         #6aa6dd;
+  --mavi-soft:    rgba(106,166,221,.14);
+  --mor:          #a98bd9;
+  --mor-soft:     rgba(169,139,217,.14);
+
+  --golge-1: 0 1px 2px rgba(0,0,0,.4);
+  --golge-2: 0 4px 16px rgba(0,0,0,.45);
+  --golge-3: 0 12px 40px rgba(0,0,0,.55);
+
+  --r-s: 10px;
+  --r-m: 14px;
+  --r-l: 20px;
+  --r-xl: 28px;
+
+  --ubar-h: 56px;
+  --tab-h: 62px;
+  --guvenli-alt: env(safe-area-inset-bottom, 0px);
+  --guvenli-ust: env(safe-area-inset-top, 0px);
+
+  --gecis: 180ms cubic-bezier(.4,0,.2,1);
+
+  color-scheme: dark;
+}
+
+/* ---------- Açık tema ---------- */
+:root[data-tema="acik"] {
+  --zemin:        #f7f5f2;
+  --zemin-2:      #ffffff;
+  --yuzey:        #ffffff;
+  --yuzey-2:      #f2efea;
+  --yuzey-3:      #e7e3dc;
+  --cizgi:        #e3ded6;
+  --cizgi-soft:   #eeeae3;
+
+  --metin:        #1b1a18;
+  --metin-2:      #6b6862;
+  --metin-3:      #9a968e;
+
+  --vurgu:        #a9803a;
+  --vurgu-koyu:   #8a6729;
+  --vurgu-soft:   rgba(169,128,58,.12);
+  --vurgu-metin:  #ffffff;
+
+  --yesil:        #2f8f61;
+  --yesil-soft:   rgba(47,143,97,.12);
+  --kirmizi:      #c9513f;
+  --kirmizi-soft: rgba(201,81,63,.12);
+  --sari:         #b78a13;
+  --sari-soft:    rgba(183,138,19,.14);
+  --mavi:         #3d7cb8;
+  --mavi-soft:    rgba(61,124,184,.12);
+  --mor:          #7c58b8;
+  --mor-soft:     rgba(124,88,184,.12);
+
+  --golge-1: 0 1px 2px rgba(30,25,15,.06);
+  --golge-2: 0 4px 16px rgba(30,25,15,.09);
+  --golge-3: 0 12px 40px rgba(30,25,15,.14);
+
+  color-scheme: light;
+}
+
+/* ---------- Sıfırlama ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  margin: 0;
+  background: var(--zemin);
+  color: var(--metin);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overscroll-behavior-y: none;
+  min-height: 100dvh;
+}
+
+h1, h2, h3, h4 { margin: 0; font-weight: 600; line-height: 1.25; }
+p  { margin: 0; }
+ul, ol { margin: 0; padding: 0; list-style: none; }
+
+button, input, select, textarea {
+  font: inherit;
+  color: inherit;
+  margin: 0;
+}
+button { background: none; border: 0; cursor: pointer; }
+
+a { color: var(--vurgu); text-decoration: none; }
+
+/* ---------- Tipografi yardımcıları ---------- */
+.serif {
+  font-family: 'Fraunces', 'Iowan Old Style', Georgia, serif;
+  font-weight: 600;
+  letter-spacing: -.01em;
+}
+
+.baslik-xl { font-size: 26px; letter-spacing: -.02em; font-weight: 600; }
+.baslik-l  { font-size: 20px; letter-spacing: -.01em; font-weight: 600; }
+.baslik-m  { font-size: 16px; font-weight: 600; }
+
+.etiket {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  color: var(--metin-3);
+}
+
+.kucuk  { font-size: 13px; }
+.mini   { font-size: 12px; }
+.sonuk  { color: var(--metin-2); }
+.sonuk-2{ color: var(--metin-3); }
+.kalin  { font-weight: 600; }
+.rakam  { font-variant-numeric: tabular-nums; }
+
+.r-yesil  { color: var(--yesil); }
+.r-kirmizi{ color: var(--kirmizi); }
+.r-sari   { color: var(--sari); }
+.r-vurgu  { color: var(--vurgu); }
+
+.ortala { text-align: center; }
+.sag    { text-align: right; }
+
+/* ---------- İkonlar ---------- */
+.ikon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  display: block;
+}
+.ikon-s { width: 16px; height: 16px; stroke-width: 1.9; }
+.ikon-l { width: 26px; height: 26px; stroke-width: 1.5; }
+
+/* ---------- Yardımcı ---------- */
+.gizli { display: none !important; }
+.sr {
+  position: absolute; width: 1px; height: 1px;
+  padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+}
+
+::selection { background: var(--vurgu-soft); }
+
+/* İnce kaydırma çubuğu (masaüstü) */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: var(--yuzey-3); border-radius: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+  }
+}
