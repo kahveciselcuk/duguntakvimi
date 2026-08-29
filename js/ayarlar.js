@@ -2,6 +2,9 @@
    KARE · ayarlar.js — Tema, PIN kilidi, yedekleme, bulut
    ═══════════════════════════════════════════════════════════ */
 
+/* Realtime Database güvenlik kuralları — Firebase Console → Rules'a yapıştırılır */
+const FIREBASE_KURALLARI = "{\n  \"rules\": {\n    \"duguntakvimi\": {\n      \".read\": \"auth != null && auth.token.firebase.sign_in_provider == 'password'\",\n      \".write\": \"auth != null && auth.token.firebase.sign_in_provider == 'password'\",\n      \"genel\": {\n        \".read\": true\n      },\n      \"talepler\": {\n        \"$talep\": {\n          \".write\": \"auth != null && !data.exists() && newData.exists()\",\n          \".validate\": \"newData.hasChildren(['gelinAd','telefon','tarih']) && newData.child('gelinAd').isString() && newData.child('gelinAd').val().length <= 80 && newData.child('telefon').isString() && newData.child('telefon').val().length <= 30 && newData.child('tarih').isString() && newData.child('tarih').val().length == 10 && newData.child('durum').val() == 'yeni' && (!newData.hasChild('damatAd') || newData.child('damatAd').val().length <= 80) && (!newData.hasChild('email') || newData.child('email').val().length <= 120) && (!newData.hasChild('salon') || newData.child('salon').val().length <= 120) && (!newData.hasChild('paket') || newData.child('paket').val().length <= 80) && (!newData.hasChild('not') || newData.child('not').val().length <= 1000)\"\n        }\n      }\n    }\n  }\n}";
+
 const Ayarlar = {
   varsayilan: { tema: 'koyu', pin: '', pinAcik: false, studyo: '' },
 
@@ -303,11 +306,20 @@ const Ayarlar = {
         ${adim(4, 'Web uygulaması ekle', 'Project Settings (⚙️) → Your apps → Web (&lt;/&gt;) simgesi. Sana apiKey, databaseURL gibi bilgileri verecek.')}
         ${adim(5, 'Bilgileri dosyaya yapıştır', '<code>js/firebase-config.js</code> dosyasını aç, FIREBASE_AYAR içindeki tırnakları doldur ve kaydet.')}
         ${adim(6, 'Kuralları kilitle', 'Realtime Database → Rules sekmesine aşağıdaki kuralı yapıştır ve Publish\'e bas.')}
-        <div class="kart" style="font-family:ui-monospace,Menlo,monospace;font-size:11.5px;line-height:1.6;white-space:pre;overflow-x:auto">{
+        <div class="kart" style="font-family:ui-monospace,Menlo,monospace;font-size:10.5px;line-height:1.55;white-space:pre-wrap;word-break:break-all;max-height:230px;overflow-y:auto">{
   "rules": {
     "duguntakvimi": {
-      ".read":  "auth != null",
-      ".write": "auth != null"
+      ".read": "auth != null &amp;&amp; auth.token.firebase.sign_in_provider == 'password'",
+      ".write": "auth != null &amp;&amp; auth.token.firebase.sign_in_provider == 'password'",
+      "genel": {
+        ".read": true
+      },
+      "talepler": {
+        "$talep": {
+          ".write": "auth != null &amp;&amp; !data.exists() &amp;&amp; newData.exists()",
+          ".validate": "newData.hasChildren(['gelinAd','telefon','tarih']) &amp;&amp; newData.child('gelinAd').isString() &amp;&amp; newData.child('gelinAd').val().length &lt;= 80 &amp;&amp; newData.child('telefon').isString() &amp;&amp; newData.child('telefon').val().length &lt;= 30 &amp;&amp; newData.child('tarih').isString() &amp;&amp; newData.child('tarih').val().length == 10 &amp;&amp; newData.child('durum').val() == 'yeni' &amp;&amp; (!newData.hasChild('damatAd') || newData.child('damatAd').val().length &lt;= 80) &amp;&amp; (!newData.hasChild('email') || newData.child('email').val().length &lt;= 120) &amp;&amp; (!newData.hasChild('salon') || newData.child('salon').val().length &lt;= 120) &amp;&amp; (!newData.hasChild('paket') || newData.child('paket').val().length &lt;= 80) &amp;&amp; (!newData.hasChild('not') || newData.child('not').val().length &lt;= 1000)"
+        }
+      }
     }
   }
 }</div>
@@ -319,7 +331,7 @@ const Ayarlar = {
 
     const btn = $('#kuralKopyala');
     if (btn) btn.addEventListener('click', async () => {
-      const ok = await panoyaKopyala('{\n  "rules": {\n    "duguntakvimi": {\n      ".read": "auth != null",\n      ".write": "auth != null"\n    }\n  }\n}');
+      const ok = await panoyaKopyala(FIREBASE_KURALLARI);
       Arayuz.bildir(ok ? 'Kopyalandı' : 'Kopyalanamadı', ok ? 'basari' : 'hata');
     });
   }

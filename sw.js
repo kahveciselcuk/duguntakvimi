@@ -4,7 +4,7 @@
    dosyaları indirir. Güncelleme yaptıysan artır.
    ═══════════════════════════════════════════════ */
 
-const SURUM = 'kare-v4';
+const SURUM = 'kare-v5';
 
 const DOSYALAR = [
   './',
