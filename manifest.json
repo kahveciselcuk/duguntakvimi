@@ -1,10 +1,10 @@
 {
-  "name": "Düğün Takvimi — Fotoğrafçı Müşteri Takip",
+  "name": "Düğün Takvimi — İş Yönetim Sistemi",
   "short_name": "Düğün Takvimi",
   "description": "Fotoğrafçılar için müşteri, çekim, kapora ve teslimat takip programı",
   "lang": "tr",
   "dir": "ltr",
-  "start_url": "./index.html",
+  "start_url": "./yonetim.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
@@ -49,7 +49,7 @@
     {
       "name": "Yeni müşteri",
       "short_name": "Müşteri",
-      "url": "./index.html?ekle=musteri",
+      "url": "./yonetim.html?ekle=musteri",
       "icons": [
         {
           "src": "assets/icon-192.png",
@@ -60,7 +60,7 @@
     {
       "name": "Tarih müsait mi?",
       "short_name": "Müsaitlik",
-      "url": "./index.html?ekran=musaitlik",
+      "url": "./yonetim.html?ekran=musaitlik",
       "icons": [
         {
           "src": "assets/icon-192.png",
@@ -71,7 +71,7 @@
     {
       "name": "Ödeme al",
       "short_name": "Ödeme",
-      "url": "./index.html?ekle=odeme",
+      "url": "./yonetim.html?ekle=odeme",
       "icons": [
         {
           "src": "assets/icon-192.png",

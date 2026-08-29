@@ -2,33 +2,15 @@
 <html lang="tr" data-tema="acik">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f8f7f4">
-<meta name="description" content="Fotoğrafçılar için müşteri, çekim, kapora ve teslimat takip programı">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Düğün Takvimi">
-<title>Düğün Takvimi — Fotoğrafçı Müşteri Takip</title>
-
-<meta name="mobile-web-app-capable" content="yes">
+<meta name="description" content="Düğün, nişan, kına ve dış çekim fotoğrafçılığı. Tarihinizi ayırtmak için randevu talebi oluşturun.">
 <meta name="format-detection" content="telephone=no">
+<title>Selçuk Kahveci — Düğün Fotoğrafçısı</title>
 
-<link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="assets/icon-180.png">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="icon" href="assets/icon-192.png" sizes="192x192" type="image/png">
-
-<!-- iOS açılış ekranları -->
-  <link rel="apple-touch-startup-image" href="assets/acilis/1320x2868.png" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
-  <link rel="apple-touch-startup-image" href="assets/acilis/1206x2622.png" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
-  <link rel="apple-touch-startup-image" href="assets/acilis/1290x2796.png" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
-  <link rel="apple-touch-startup-image" href="assets/acilis/1179x2556.png" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
-  <link rel="apple-touch-startup-image" href="assets/acilis/1284x2778.png" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
-  <link rel="apple-touch-startup-image" href="assets/acilis/1170x2532.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
-  <link rel="apple-touch-startup-image" href="assets/acilis/1125x2436.png" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
-  <link rel="apple-touch-startup-image" href="assets/acilis/1242x2688.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
-  <link rel="apple-touch-startup-image" href="assets/acilis/828x1792.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
-  <link rel="apple-touch-startup-image" href="assets/acilis/750x1334.png" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -39,9 +21,8 @@
 <link rel="stylesheet" href="css/components.css">
 <link rel="stylesheet" href="css/site.css">
 </head>
-<body>
+<body class="ziyaretci">
 
-<!-- ═══ İKON SETİ ═══ -->
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
   <symbol id="i-panel" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></symbol>
   <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 20v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 20v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13A4 4 0 0 1 16 11"/></symbol>
@@ -77,92 +58,16 @@
   <symbol id="i-yildiz" viewBox="0 0 24 24"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.3-6.2 3.3L7 14.2l-5-4.9 6.9-1z"/></symbol>
 </svg>
 
-<!-- ═══ KİLİT EKRANI ═══ -->
-<div id="kilit" class="kilit gizli">
-  <div class="kilit-kart" id="kilitKart">
-    <div class="kilit-logo">
-      <svg class="ikon"><use href="#i-kamera"/></svg>
-    </div>
-    <div class="kilit-baslik">Düğün Takvimi</div>
-    <div class="kilit-unvan">Fotoğrafçı İş Yönetim Sistemi</div>
-    <p class="kilit-yonerge" id="kilitYonerge">Devam etmek için PIN kodunuzu girin.</p>
-    <div class="pin-noktalar" id="pinNoktalar"></div>
-    <div class="pin-hata" id="pinHata" role="alert" aria-live="polite"></div>
-    <button class="btn btn-ana btn-tam btn-l" id="pinGiris" style="margin-bottom:18px">Giriş Yap</button>
-    <div class="tuslar" id="pinTuslar"></div>
-    <p class="kilit-dipnot">Randevularınız, müşterileriniz ve finansınız tek yerde.</p>
-  </div>
-</div>
-
-<!-- ═══ KENAR ÇUBUĞU (masaüstü) ═══ -->
-<aside class="yan" id="yanMenu" aria-label="Ana gezinme">
-  <div class="yan-marka">
-    <div class="yan-logo"><svg class="ikon"><use href="#i-kamera"/></svg></div>
-    <div style="min-width:0">
-      <div class="yan-marka-ad">Düğün Takvimi</div>
-      <div class="yan-marka-alt">İŞ YÖNETİM SİSTEMİ</div>
-    </div>
-  </div>
-
-  <nav class="yan-menu">
-    <div class="yan-grup">
-      <button class="yan-bag" data-git="panel"><svg class="ikon"><use href="#i-panel"/></svg><span>Genel Bakış</span></button>
-      <button class="yan-bag" data-git="takvim"><svg class="ikon"><use href="#i-takvim"/></svg><span>Takvim</span></button>
-      <button class="yan-bag" data-git="musteriler"><svg class="ikon"><use href="#i-users"/></svg><span>Müşteriler</span></button>
-      <button class="yan-bag" data-git="isler"><svg class="ikon"><use href="#i-is"/></svg><span>İşler</span></button>
-      <button class="yan-bag" data-git="finans"><svg class="ikon"><use href="#i-kasa"/></svg><span>Finans</span></button>
-      <button class="yan-bag" data-git="raporlar"><svg class="ikon"><use href="#i-grafik"/></svg><span>Raporlar</span></button>
-    </div>
-
-    <div class="yan-grup">
-      <div class="yan-grup-bas">Web Sitesi</div>
-      <button class="yan-bag" data-eylem="talepler"><svg class="ikon"><use href="#i-not"/></svg><span>Randevu Talepleri</span></button>
-      <button class="yan-bag" data-eylem="onizle"><svg class="ikon"><use href="#i-kamera"/></svg><span>Siteyi Görüntüle</span></button>
-    </div>
-  </nav>
-
-  <div class="yan-alt">
-    <button class="yan-bag" data-git="ayarlar"><svg class="ikon"><use href="#i-ayar"/></svg><span>Ayarlar</span></button>
-    <button class="yan-bag" data-eylem="cikis"><svg class="ikon"><use href="#i-cikis"/></svg><span>Çıkış</span></button>
-    <div id="yanKullanici"></div>
-  </div>
-</aside>
-
-<!-- ═══ ÜST BAR ═══ -->
-<header class="ubar" id="ubar">
-  <div class="ubar-sol" id="ubarSol"></div>
-  <div class="ubar-orta" id="ubarOrta"><h1 class="ubar-baslik" id="ubarBaslik">Genel Bakış</h1></div>
-  <div class="ubar-sag" id="ubarSag"></div>
-</header>
-
-<!-- ═══ GÖRÜNÜMLER ═══ -->
 <main id="uygulama">
   <div class="icerik-sarma">
     <section class="gorunum" id="g-anasayfa"></section>
-    <section class="gorunum" id="g-panel"></section>
-    <section class="gorunum" id="g-musteriler"></section>
-    <section class="gorunum" id="g-detay"></section>
-    <section class="gorunum" id="g-isler"></section>
-    <section class="gorunum" id="g-takvim"></section>
-    <section class="gorunum" id="g-finans"></section>
-    <section class="gorunum" id="g-raporlar"></section>
-    <section class="gorunum" id="g-ayarlar"></section>
   </div>
 </main>
-
-<!-- ═══ ALT MENÜ (mobil) ═══ -->
-<nav class="tabbar" id="tabbar" aria-label="Alt gezinme">
-  <button class="tab" data-git="panel" aria-label="Genel Bakış"><svg class="ikon"><use href="#i-panel"/></svg><span>Panel</span></button>
-  <button class="tab" data-git="takvim" aria-label="Takvim"><svg class="ikon"><use href="#i-takvim"/></svg><span>Takvim</span></button>
-  <button class="tab" data-git="musteriler" aria-label="Müşteriler"><svg class="ikon"><use href="#i-users"/></svg><span>Müşteri</span></button>
-  <button class="tab" data-git="finans" aria-label="Finans"><svg class="ikon"><use href="#i-kasa"/></svg><span>Finans</span></button>
-  <button class="tab" data-eylem="mmenu" aria-label="Diğer"><svg class="ikon"><use href="#i-menu"/></svg><span>Menü</span></button>
-</nav>
 
 <div id="sayfaKok"></div>
 <div id="bildirimKok" class="bildirim-kok"></div>
 
-<!-- Firebase (yapılandırma girilince aktifleşir) -->
+<!-- Firebase -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -176,17 +81,8 @@
 <script src="js/galeri.js"></script>
 <script src="js/arayuz.js"></script>
 <script src="js/bildirim.js"></script>
-<script src="js/musteri.js"></script>
-<script src="js/etkinlik.js"></script>
-<script src="js/finans.js"></script>
-<script src="js/takvim.js"></script>
-<script src="js/talepler.js"></script>
-<script src="js/raporlar.js"></script>
-<script src="js/isler.js"></script>
-<script src="js/arama.js"></script>
 <script src="js/site.js"></script>
-<script src="js/panel.js"></script>
-<script src="js/ayarlar.js"></script>
-<script src="js/uygulama.js"></script>
+<script src="js/takip.js"></script>
+<script src="js/uygulama-site.js"></script>
 </body>
 </html>

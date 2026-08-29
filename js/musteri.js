@@ -305,6 +305,7 @@ const Musteri = {
           return false;
         }
         kayit.asama = asamaGuvenli(kayit.asama);
+        if (!kayit.takipKodu) kayit.takipKodu = takipKodu();
         kayit.asamaTarih = { ...((m && m.asamaTarih) || {}) };
         if (!kayit.asamaTarih[kayit.asama]) kayit.asamaTarih[kayit.asama] = bugunIso();
 
@@ -351,6 +352,7 @@ const Musteri = {
     const gider  = Hesap.gider(id);
     const etkinlikler = Hesap.etkinlikler(id);
     const odemeler = Hesap.odemeler(id).sort((a, b) => String(b.tarih).localeCompare(String(a.tarih)));
+    const giderler = Hesap.giderler(id).sort((a, b) => String(b.tarih).localeCompare(String(a.tarih)));
     const taksitler = Hesap.taksitler(id).filter(t => !t.odendi).sort((a, b) => String(a.tarih).localeCompare(String(b.tarih)));
     const randevular = Hesap.randevular(id).filter(r => r.tarih >= bugunIso());
     const geciken = Hesap.gecikenTaksitler(id);
@@ -443,12 +445,13 @@ const Musteri = {
         <div class="iki-sutun" style="margin-top:6px">
           <div>
             ${this.etkinlikBolumu(etkinlikler)}
-            ${this.odemeBolumu(odemeler, taksitler)}
+            ${this.odemeBolumu(odemeler, taksitler, giderler)}
           </div>
           <div>
             ${this.paketBolumu(m, toplam)}
             ${this.bilgiBolumu(m)}
             ${this.randevuBolumu(randevular)}
+            ${this.takipBolumu(m, etkinlikler)}
             ${m.not ? `<div class="bolum"><div class="bolum-bas">Notlar</div>
               <button class="bolum-eylem" id="notDuzenle">Düzenle</button></div>
               <div class="kart kucuk" style="white-space:pre-wrap;line-height:1.65">${kacis(m.not)}</div>` : ''}
@@ -512,10 +515,10 @@ const Musteri = {
     </div>`;
   },
 
-  odemeBolumu(odemeler, taksitler) {
-    const bas = `<div class="bolum"><div class="bolum-bas">Ödemeler</div>
+  odemeBolumu(odemeler, taksitler, giderler = []) {
+    const bas = `<div class="bolum"><div class="bolum-bas">Ödemeler & Giderler</div>
       <button class="bolum-eylem" id="odemeEkle">+ Ödeme al</button></div>`;
-    const govde = (odemeler.length || taksitler.length) ? `<div class="liste">
+    const govde = (odemeler.length || taksitler.length || giderler.length) ? `<div class="liste">
       ${odemeler.map(o => `
         <div class="satir">
           <div class="avatar avatar-s" style="background:var(--yesil-soft);color:var(--yesil)">${ikon('tik','ikon-s')}</div>
@@ -526,6 +529,17 @@ const Musteri = {
           <div class="satir-sag"><div class="kucuk kalin r-yesil rakam">+${para(o.tutar)}</div></div>
           <button class="bilgi-eylem" data-odemesil="${o.id}" aria-label="Ödemeyi sil"
                   style="background:transparent;border-color:transparent;color:var(--metin-3)">${ikon('cop','ikon-s')}</button>
+        </div>`).join('')}
+      ${giderler.map(g => `
+        <div class="satir">
+          <div class="avatar avatar-s" style="background:var(--kirmizi-soft);color:var(--kirmizi)">${ikon('cop','ikon-s')}</div>
+          <div class="satir-ic">
+            <div class="satir-bas">${kacis(g.aciklama || g.tur || 'Gider')}</div>
+            <div class="satir-alt">${tarihKisa(g.tarih)}${g.tur && g.aciklama ? ' · ' + kacis(g.tur) : ''}</div>
+          </div>
+          <div class="satir-sag"><div class="kucuk kalin r-kirmizi rakam">−${para(g.tutar)}</div></div>
+          <button class="bilgi-eylem" data-giderduzenle="${g.id}" aria-label="Gideri düzenle"
+                  style="background:transparent;border-color:transparent;color:var(--metin-3)">${ikon('kalem','ikon-s')}</button>
         </div>`).join('')}
       ${taksitler.map(t => {
         const gec = t.tarih < bugunIso();
@@ -571,6 +585,46 @@ const Musteri = {
 
     if (!govde) return '';
     return `<div class="bolum"><div class="bolum-bas">İletişim</div></div><div class="liste">${govde}</div>`;
+  },
+
+  /** Müşteri takip bağlantısı + onay belgesi + takvim */
+  takipBolumu(m, etkinlikler) {
+    const e = etkinlikler.find(x => x.tarih >= bugunIso()) || etkinlikler[0];
+    return `<div class="bolum"><div class="bolum-bas">Müşteriyle Paylaş</div></div>
+      <div class="liste">
+        ${m.takipKodu ? `
+          <button class="satir" id="mtKopyala" style="min-height:52px">
+            <span class="kpi-ikon vurgu">${ikon('akis','ikon-s')}</span>
+            <div class="satir-ic"><div class="satir-bas" style="font-size:13.5px">Takip bağlantısını kopyala</div>
+              <div class="satir-alt">Müşteri işinin hangi aşamada olduğunu görür</div></div>
+            ${ikon('ileri','ikon-s satir-ok')}
+          </button>
+          <button class="satir" id="mtOnizle" style="min-height:52px">
+            <span class="kpi-ikon">${ikon('ara','ikon-s')}</span>
+            <div class="satir-ic"><div class="satir-bas" style="font-size:13.5px">Takip sayfasını önizle</div>
+              <div class="satir-alt">Müşterinin gördüğü ekran</div></div>
+            ${ikon('ileri','ikon-s satir-ok')}
+          </button>` : ''}
+        ${e ? `
+          <button class="satir" id="mtBelge" style="min-height:52px">
+            <span class="kpi-ikon sari">${ikon('not','ikon-s')}</span>
+            <div class="satir-ic"><div class="satir-bas" style="font-size:13.5px">Onay belgesi (PDF)</div>
+              <div class="satir-alt">Yazdır veya WhatsApp'tan gönder</div></div>
+            ${ikon('ileri','ikon-s satir-ok')}
+          </button>
+          <button class="satir" id="mtTakvim" style="min-height:52px">
+            <span class="kpi-ikon mavi">${ikon('takvim','ikon-s')}</span>
+            <div class="satir-ic"><div class="satir-bas" style="font-size:13.5px">Google Takvim'e ekle</div>
+              <div class="satir-alt">${m.email ? 'Müşteri davetli olarak eklenir' : 'Etkinlik olarak eklenir'}</div></div>
+            ${ikon('ileri','ikon-s satir-ok')}
+          </button>
+          <button class="satir" id="mtMail" style="min-height:52px">
+            <span class="kpi-ikon">${ikon('mail','ikon-s')}</span>
+            <div class="satir-ic"><div class="satir-bas" style="font-size:13.5px">Onay e-postası gönder</div>
+              <div class="satir-alt">${m.email ? kacis(m.email) : 'E-posta adresi yok'}</div></div>
+            ${ikon('ileri','ikon-s satir-ok')}
+          </button>` : ''}
+      </div>`;
   },
 
   randevuBolumu(randevular) {
@@ -629,6 +683,28 @@ const Musteri = {
       if (onay) { Veri.sil('odemeler', o.id); Arayuz.bildir('Ödeme silindi'); this.detayCiz(id); }
     }));
 
+    $$('[data-giderduzenle]', kok).forEach(b => b.addEventListener('click', e => {
+      e.stopPropagation();
+      Finans.giderFormu(Veri.al('giderler', b.dataset.giderduzenle));
+    }));
+
+    const yakinE = Hesap.etkinlikler(id).find(x => x.tarih >= bugunIso()) || Hesap.etkinlikler(id)[0];
+    bagla('#mtKopyala', async () => {
+      const ok = await panoyaKopyala(takipLinki(m.takipKodu));
+      Arayuz.bildir(ok ? 'Takip bağlantısı kopyalandı' : 'Kopyalanamadı', ok ? 'basari' : 'hata');
+    });
+    bagla('#mtOnizle', () => window.open(takipLinki(m.takipKodu), '_blank'));
+    bagla('#mtBelge',  () => { if (yakinE) Belge.onayBelgesi(m, yakinE); });
+    bagla('#mtTakvim', () => { if (yakinE) Belge.googleTakvimeEkle(m, yakinE); });
+    bagla('#mtMail',   async () => {
+      if (!Bildirim.ayarliMi()) { Arayuz.bildir('E-posta ayarlanmamış — Ayarlar → E-posta', 'hata', 4500); return; }
+      if (!yakinE) return;
+      Arayuz.bildir('Gönderiliyor…');
+      const r = await Bildirim.onayGonder(m, yakinE);
+      Arayuz.bildir(r.musteri || r.studyo ? 'E-posta gönderildi' : 'Gönderilemedi',
+                    r.musteri || r.studyo ? 'basari' : 'hata');
+    });
+
     $$('[data-ara]', kok).forEach(b => b.addEventListener('click', () => ac.tel(b.dataset.ara)));
     $$('[data-mail]', kok).forEach(b => b.addEventListener('click', () => ac.mail(b.dataset.mail)));
     $$('[data-harita]', kok).forEach(b => b.addEventListener('click', () => ac.harita(b.dataset.harita)));
@@ -641,6 +717,7 @@ const Musteri = {
       guncel.asamaTarih = { ...(m.asamaTarih || {}) };
       if (!guncel.asamaTarih[yeniAsama]) guncel.asamaTarih[yeniAsama] = bugunIso();
       Veri.yaz('musteriler', guncel);
+      Veri.takipYaz(guncel);
       titret(14);
       Arayuz.bildir(asamaAd(yeniAsama), 'basari', 1600);
       this.detayCiz(id);

@@ -110,7 +110,8 @@ const Takvim = {
         iso === bugunIso() ? 'bugun' : '',
         iso === this.secili ? 'secili' : '',
         haftaSonu ? 'hafta-sonu' : '',
-        kapali ? 'kapali-gun' : ''].filter(Boolean).join(' ');
+        kapali ? 'kapali-gun' : '',
+        (!kapali && Veri.gunKisitli(iso)) ? 'kismi-gun' : ''].filter(Boolean).join(' ');
 
       hucreler += `<button class="${sinif}" data-gun="${iso}" aria-label="${g} ${AYLAR[this.ay]}">
         <span ${kapali ? 'style="text-decoration:line-through;opacity:.65"' : ''}>${g}</span>
@@ -227,11 +228,17 @@ const Takvim = {
 
     let icerik = '';
 
+    const araliklar = Veri.kapaliAraliklar(iso);
+    const k = (Veri.d.kapaliGunler || {})[iso] || {};
+
     if (kapali) {
-      const k = Veri.d.kapaliGunler[iso] || {};
       icerik += `<div class="uyari uyari-sari" style="margin-bottom:8px">${ikon('kilit','ikon-s')}
-        <div><b>Bu günü kapattınız</b>${k.sebep ? ' — ' + kacis(k.sebep) : ''}<br>
-        <span style="opacity:.85">Sitede “dolu” görünür, ziyaretçi seçemez.</span></div></div>`;
+        <div><b>Gün tamamen kapalı</b>${k.sebep ? ' — ' + kacis(k.sebep) : ''}<br>
+        <span style="opacity:.85">Sitede “dolu” görünür, ziyaretçi bu günü seçemez.</span></div></div>`;
+    } else if (araliklar.length) {
+      icerik += `<div class="uyari uyari-mavi" style="margin-bottom:8px">${ikon('saat','ikon-s')}
+        <div><b>${kacis(saatYaz(araliklar[0].bas))} – ${kacis(saatYaz(araliklar[0].bit))} arası kapalı</b>${k.sebep ? ' — ' + kacis(k.sebep) : ''}<br>
+        <span style="opacity:.85">Gün sitede açık; ziyaretçi bu saatler dışında talep gönderebilir.</span></div></div>`;
     }
 
     if (!et.length && !rn.length) {
@@ -265,9 +272,15 @@ const Takvim = {
       </div>`;
     }
 
+    const kisitli = Veri.gunKisitli(iso);
     const kapatBtn = et.length ? '' :
-      `<button class="btn btn-hayalet btn-s btn-tam" id="tkGunKapat" style="margin-top:10px">
-         ${ikon(kapali ? 'tik' : 'kilit','ikon-s')} ${kapali ? 'Günü tekrar aç' : 'Bu günü kapat'}</button>`;
+      (kisitli
+        ? `<div class="btn-satir" style="margin-top:10px">
+             <button class="btn btn-hayalet btn-s" id="tkGunDuzenle">${ikon('kalem','ikon-s')} Kısıtı düzenle</button>
+             <button class="btn btn-hayalet btn-s" id="tkGunAc">${ikon('tik','ikon-s')} Kaldır</button>
+           </div>`
+        : `<button class="btn btn-hayalet btn-s btn-tam" id="tkGunKapat" style="margin-top:10px">
+             ${ikon('kilit','ikon-s')} Bu günü / saati kapat</button>`);
 
     return `<div class="bolum"><div class="bolum-bas">${d ? d.getDate() : ''} ${AYLAR[d ? d.getMonth() : 0]} · ${gunAdi}</div>
         <button class="bolum-eylem" id="tkGunEkle">+ Ekle</button></div>
@@ -322,36 +335,67 @@ const Takvim = {
     if (ek) ek.addEventListener('click', () => this.ekleMenusu(this.secili));
 
     const kapat = $('#tkGunKapat', kok);
-    if (kapat) kapat.addEventListener('click', () => this.gunuKapatAc(this.secili));
+    if (kapat) kapat.addEventListener('click', () => this.gunuKapat(this.secili));
+    const duzenle = $('#tkGunDuzenle', kok);
+    if (duzenle) duzenle.addEventListener('click', () => this.gunuKapat(this.secili));
+    const gac = $('#tkGunAc', kok);
+    if (gac) gac.addEventListener('click', () => {
+      Veri.gunAc(this.secili);
+      Arayuz.bildir(`${tarihKisa(this.secili)} tekrar müsait`, 'basari');
+      this.ciz();
+    });
   },
 
-  /** Günü ziyaretçilere kapat / tekrar aç */
-  gunuKapatAc(iso) {
+  /** Günü tamamen ya da belirli saat aralığında kapat */
+  gunuKapat(iso) {
     if (!iso) return;
-    if (Veri.gunKapali(iso)) {
-      Veri.gunAc(iso);
-      Arayuz.bildir(`${tarihKisa(iso)} tekrar müsait`, 'basari');
-      this.ciz();
-      return;
-    }
-    Arayuz.form({
-      baslik: 'Günü kapat',
-      kaydetMetin: 'Kapat',
-      degerler: { sebep: '' },
+    const mevcut = (Veri.d.kapaliGunler || {})[iso] || {};
+    const tamGunMu = mevcut.tarih ? mevcut.tamGun !== false : true;
+
+    const c = Arayuz.form({
+      baslik: mevcut.tarih ? 'Kısıtı düzenle' : 'Gün / saat kapat',
+      kaydetMetin: 'Kaydet',
+      degerler: {
+        kapsam: tamGunMu ? 'tam' : 'saat',
+        bas: mevcut.bas || '09:00',
+        bit: mevcut.bit || '18:00',
+        sebep: mevcut.sebep || ''
+      },
       alanlar: [
-        { ad: '_b', tip: 'ozel',
-          html: `<p class="kucuk sonuk" style="line-height:1.6">
-            <b>${tarihYaz(iso)}</b> web sitenizde <b>dolu</b> görünecek ve ziyaretçiler bu günü seçemeyecek.
-            Sebep yalnızca size görünür.</p>` },
+        { ad: '_b', tip: 'ozel', html: `<p class="kucuk sonuk" style="line-height:1.6">
+            <b>${tarihYaz(iso)}</b> için kısıt tanımlıyorsunuz. Sebep yalnızca size görünür.</p>` },
+        { ad: 'kapsam', etiket: 'Ne kadarı kapansın?', tip: 'secim', bosSecenek: false,
+          secenekler: [['tam', 'Tüm gün kapansın'], ['saat', 'Sadece belirli saat aralığı']] },
+        { ad: 'bas', etiket: 'Başlangıç saati', tip: 'saat', yarim: true },
+        { ad: 'bit', etiket: 'Bitiş saati', tip: 'saat', yarim: true },
         { ad: 'sebep', etiket: 'Sebep (isteğe bağlı)', tip: 'metin',
-          placeholder: 'Örn. tatil, özel gün, başka iş' }
+          placeholder: 'Örn. tatil, aile işi, başka çekim' }
       ],
       onKaydet: (v) => {
-        Veri.gunKapat(iso, v.sebep || '');
-        Arayuz.bildir(`${tarihKisa(iso)} kapatıldı`, 'basari');
+        const tamGun = v.kapsam !== 'saat';
+        if (!tamGun) {
+          if (!v.bas || !v.bit) { Arayuz.bildir('Başlangıç ve bitiş saati gerekli', 'hata'); return false; }
+          if (v.bas >= v.bit)   { Arayuz.bildir('Bitiş saati başlangıçtan sonra olmalı', 'hata'); return false; }
+        }
+        Veri.gunKapat(iso, { sebep: v.sebep || '', tamGun, bas: tamGun ? '' : v.bas, bit: tamGun ? '' : v.bit });
+        Arayuz.bildir(tamGun
+          ? `${tarihKisa(iso)} tamamen kapatıldı`
+          : `${tarihKisa(iso)} · ${saatYaz(v.bas)}–${saatYaz(v.bit)} kapatıldı`, 'basari');
         this.ciz();
       }
     });
+
+    // Kapsam "tüm gün" ise saat alanlarını gizle
+    const kapsamEl = $('#f_kapsam', c.kutu);
+    const guncelle = () => {
+      const saatlik = kapsamEl.value === 'saat';
+      ['bas', 'bit'].forEach(ad => {
+        const alan = $(`#f_${ad}`, c.kutu);
+        if (alan) alan.closest('.alan').style.display = saatlik ? '' : 'none';
+      });
+    };
+    kapsamEl.addEventListener('change', guncelle);
+    guncelle();
   },
 
   ekleMenusu(iso) {

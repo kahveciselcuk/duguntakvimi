@@ -1,27 +1,38 @@
 /* ═══════════════════════════════════════════════════════════
    DÜĞÜN TAKVİMİ · eposta-config.js
    ───────────────────────────────────────────────────────────
-   Yeni randevu talebi geldiğinde mail kutuna bildirim düşsün
-   istiyorsan burayı doldur. Boş bırakırsan sorun olmaz —
-   talepler yine panelde görünür, sadece mail gelmez.
+   E-posta bildirimleri. Boş bırakırsan program çalışır,
+   sadece mail gitmez.
 
-   KURULUM (5 dakika, ücretsiz):
-     1. emailjs.com → Sign Up (ücretsiz plan: ayda 200 mail)
-     2. Email Services → Add New Service → Gmail → hesabını bağla
-        → sana bir Service ID verir  (örn. service_ab12cde)
-     3. Email Templates → Create New Template
-        Konu   : Yeni randevu talebi — {{gelin}}
-        İçerik : aşağıdaki değişkenleri kullanabilirsin
-                 {{gelin}} {{damat}} {{telefon}} {{eposta}}
-                 {{tarih}} {{tur}} {{paket}} {{salon}} {{not}}
-        "To Email" alanına kendi mail adresini yaz
-        → sana bir Template ID verir  (örn. template_xy34fgh)
-     4. Account → General → Public Key  (örn. AbCdEfGhIjKlMn)
-     5. Üçünü aşağıya yapıştır ve yayinla.command'a çift tıkla
+   KURULUM (ücretsiz, ~5 dakika):
+
+   1. emailjs.com → Sign Up  (ücretsiz plan: ayda 200 mail)
+
+   2. Email Services → Add New Service → Gmail → hesabını bağla
+      → Service ID verir   (örn. service_ab12cde)
+
+   3. Email Templates → Create New Template
+      ÖNEMLİ — şu üç alanı aynen böyle doldur:
+         To Email : {{alici}}
+         Subject  : {{konu}}
+         Content  : {{mesaj}}
+      (İstersen içeriği zenginleştirmek için şu değişkenleri de
+       kullanabilirsin: {{cift}} {{gelin}} {{damat}} {{telefon}}
+       {{eposta}} {{tarih}} {{gun}} {{saat}} {{tur}} {{salon}}
+       {{adres}} {{paket}} {{toplam}} {{odenen}} {{kalan}}
+       {{not}} {{takip_link}} {{odeme_notu}})
+      → Template ID verir  (örn. template_xy34fgh)
+
+   4. Account → General → Public Key  (örn. AbCdEfGhIjKlMn)
+
+   5. Aşağıyı doldur, sonra yayinla.command'a çift tıkla.
    ═══════════════════════════════════════════════════════════ */
 
 const EPOSTA_AYAR = {
-  servisId:  "",   // EmailJS Service ID
-  sablonId:  "",   // EmailJS Template ID
-  genelAnahtar: "" // EmailJS Public Key
+  servisId:       "",   // EmailJS Service ID
+  sablonId:       "",   // EmailJS Template ID
+  genelAnahtar:   "",   // EmailJS Public Key
+
+  /* Bildirimlerin geleceği kendi adresin */
+  studyoEpostasi: "kahveciselcuk@gmail.com"
 };

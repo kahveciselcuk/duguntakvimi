@@ -217,9 +217,104 @@ const Talepler = {
     });
   },
 
+  /** Onaydan sonra: bildirim maili, takvim daveti, onay belgesi */
+  onaySonrasi(musteriId, etkinlikId) {
+    const m = Veri.al('musteriler', musteriId);
+    const e = Veri.al('etkinlikler', etkinlikId);
+    if (!m || !e) { Uygulama.git('detay', { id: musteriId }); return; }
+
+    const govde = `
+      <div class="uyari uyari-yesil" style="margin-bottom:18px">${ikon('tik','ikon-s')}
+        <div><b>${kacis(Hesap.ad(m))}</b> müşteri olarak eklendi ve
+        ${tarihYaz(e.tarih)} tarihine çekim kaydı oluşturuldu.</div></div>
+
+      <div class="etiket" style="margin-bottom:10px">Sırada ne yapmak istersiniz?</div>
+      <div class="liste">
+        <button class="satir" id="osMail">
+          <span class="kpi-ikon vurgu">${ikon('mail','ikon-s')}</span>
+          <div class="satir-ic"><div class="satir-bas">Onay e-postası gönder</div>
+            <div class="satir-alt">${m.email ? kacis(m.email) + ' ve stüdyo adresine' : 'Müşterinin e-postası yok — sadece stüdyoya'}</div></div>
+          ${ikon('ileri','ikon-s satir-ok')}
+        </button>
+        <button class="satir" id="osTakvim">
+          <span class="kpi-ikon mavi">${ikon('takvim','ikon-s')}</span>
+          <div class="satir-ic"><div class="satir-bas">Google Takvim'e ekle</div>
+            <div class="satir-alt">${m.email ? 'Müşteri davetli olarak eklenir' : 'Etkinlik olarak eklenir'} · tüm detaylar nota yazılır</div></div>
+          ${ikon('ileri','ikon-s satir-ok')}
+        </button>
+        <button class="satir" id="osIcs">
+          <span class="kpi-ikon">${ikon('bulut','ikon-s')}</span>
+          <div class="satir-ic"><div class="satir-bas">Takvim dosyası indir (.ics)</div>
+            <div class="satir-alt">Apple Takvim ve Outlook için</div></div>
+          ${ikon('ileri','ikon-s satir-ok')}
+        </button>
+        <button class="satir" id="osBelge">
+          <span class="kpi-ikon sari">${ikon('not','ikon-s')}</span>
+          <div class="satir-ic"><div class="satir-bas">Onay belgesi (PDF)</div>
+            <div class="satir-alt">Yazdır veya WhatsApp'tan gönder</div></div>
+          ${ikon('ileri','ikon-s satir-ok')}
+        </button>
+      </div>
+
+      ${m.takipKodu ? `<div class="etiket" style="margin:20px 0 8px">Müşteri takip bağlantısı</div>
+        <div class="kart" style="padding:12px 14px">
+          <div class="mini sonuk" style="word-break:break-all;line-height:1.5">${kacis(takipLinki(m.takipKodu))}</div>
+          <button class="btn btn-hayalet btn-s btn-tam" id="osKopyala" style="margin-top:10px">Bağlantıyı kopyala</button>
+        </div>` : ''}
+
+      <button class="btn btn-ana btn-tam" id="osDevam" style="margin-top:20px">Müşteri kartını aç</button>
+      <div style="height:10px"></div>`;
+
+    const c = Arayuz.cekmece({ baslik: 'Randevu Onaylandı', govde, solMetin: 'Kapat',
+      onKapat: () => Uygulama.git('detay', { id: musteriId }) });
+
+    const bagla = (sec, fn) => { const el = $(sec, c.kutu); if (el) el.addEventListener('click', fn); };
+
+    bagla('#osMail', async (ev) => {
+      const btn = $('#osMail', c.kutu);
+      if (!Bildirim.ayarliMi()) {
+        Arayuz.bildir('E-posta ayarlanmamış — Ayarlar → E-posta bildirimi', 'hata', 5000);
+        return;
+      }
+      btn.style.opacity = '.5'; btn.style.pointerEvents = 'none';
+      const sonuc = await Bildirim.onayGonder(m, e);
+      btn.style.opacity = ''; btn.style.pointerEvents = '';
+      if (sonuc.musteri || sonuc.studyo) {
+        const kime = [sonuc.musteri ? 'müşteriye' : '', sonuc.studyo ? 'stüdyoya' : ''].filter(Boolean).join(' ve ');
+        Arayuz.bildir(`E-posta ${kime} gönderildi`, 'basari', 3500);
+      } else {
+        Arayuz.bildir('E-posta gönderilemedi — ayarları kontrol edin', 'hata', 5000);
+      }
+    });
+
+    bagla('#osTakvim', () => Belge.googleTakvimeEkle(m, e));
+    bagla('#osIcs',    () => Belge.icsIndir(m, e));
+    bagla('#osBelge',  () => { c.kapat(); setTimeout(() => Belge.onayBelgesi(m, e), 220); });
+    bagla('#osKopyala', async () => {
+      const ok = await panoyaKopyala(takipLinki(m.takipKodu));
+      Arayuz.bildir(ok ? 'Bağlantı kopyalandı' : 'Kopyalanamadı', ok ? 'basari' : 'hata');
+    });
+    bagla('#osDevam', () => c.kapat());
+  },
+
   /* ═══════════ ONAYLAMA ═══════════ */
 
-  onayla(t) {
+  async onayla(t) {
+    // Aynı talep ikinci kez onaylanmasın (mükerrer müşteri/çekim oluşmasın)
+    if (t.musteriId && Veri.al('musteriler', t.musteriId)) {
+      const devam = await Arayuz.onay({
+        baslik: 'Bu talep zaten onaylanmış',
+        metin: `${Hesap.ad(Veri.al('musteriler', t.musteriId))} için müşteri kaydı mevcut. Kartını açmak ister misiniz?`,
+        onayMetin: 'Müşteri kartını aç'
+      });
+      if (devam) Uygulama.git('detay', { id: t.musteriId });
+      return;
+    }
+    if ((t.durum || 'yeni') !== 'yeni') {
+      Arayuz.bildir('Bu talep zaten işlenmiş', 'hata');
+      return;
+    }
+
     const cift = [t.gelinAd, t.damatAd].filter(Boolean).join(' & ');
 
     Arayuz.form({
@@ -231,6 +326,7 @@ const Talepler = {
         gelinTel: t.telefon || '',
         email: t.email || '',
         tarih: t.tarih || '',
+        saat: t.saatTercihi || '',
         tip: t.tip || 'dugun',
         salonAd: t.salon || '',
         not: t.not || ''
@@ -251,7 +347,7 @@ const Talepler = {
         { ad: 'not',     etiket: 'Not', tip: 'alan' }
       ],
       onKaydet: (v) => {
-        // 1) Müşteri kartı
+        // 1) Müşteri kartı — takip kodu ile birlikte
         const musteriId = Veri.yaz('musteriler', {
           gelinAd: v.gelinAd,
           damatAd: v.damatAd,
@@ -259,13 +355,14 @@ const Talepler = {
           email: v.email,
           kaynak: 'Web sitesi',
           not: v.not,
-          asama: 'teklif',
-          asamaTarih: { teklif: bugunIso() },
+          asama: 'sozlesme',
+          asamaTarih: { teklif: t.olusturmaTarihi || bugunIso(), sozlesme: bugunIso() },
+          takipKodu: takipKodu(),
           paket: t.paket ? { ad: t.paket, kalemler: [], indirim: 0 } : undefined
         });
 
         // 2) Çekim kaydı
-        Veri.yaz('etkinlikler', {
+        const etkinlikId = Veri.yaz('etkinlikler', {
           musteriId,
           tip: v.tip || 'dugun',
           tarih: v.tarih,
@@ -274,11 +371,11 @@ const Talepler = {
           not: v.not || ''
         });
 
-        // 3) Talebi işaretle
+        // 3) Talebi işaretle (artık listede "Onaylandı" olarak görünür)
         Veri.yaz('talepler', { ...t, durum: 'onayli', musteriId, kararTarihi: bugunIso() });
 
-        Arayuz.bildir('Onaylandı — müşteri kartı oluşturuldu', 'basari', 3500);
-        setTimeout(() => Uygulama.git('detay', { id: musteriId }), 320);
+        Arayuz.bildir('Onaylandı — müşteri kartı oluşturuldu', 'basari', 3000);
+        setTimeout(() => this.onaySonrasi(musteriId, etkinlikId), 340);
       }
     });
   }

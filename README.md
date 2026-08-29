@@ -143,17 +143,29 @@ duguntakvimi/
 └── test/duman-testi.js     Otomatik test (bkz. aşağıda)
 ```
 
+## İki sayfa
+
+| Adres | Kim görür | Ne var |
+|---|---|---|
+| `index.html` | **Herkes** | Tanıtım sitesi, galeri, paketler, randevu formu |
+| `index.html?takip=KOD` | **Müşteri** | Kendi çekiminin hangi aşamada olduğu |
+| `yonetim.html` | **Sadece sen** | Panel, müşteriler, takvim, finans, raporlar |
+
+Yönetim paneli e-posta + şifre ister. Ana ekrana eklerken `yonetim.html`
+adresini eklersen uygulama doğrudan panele açılır.
+
 ## Test
 
-Kodda değişiklik yaptıktan sonra bozulan bir şey var mı diye bakmak için:
+Kodda değişiklik yaptıktan sonra:
 
 ```bash
 cd ~/Desktop/duguntakvimi/test
 npm install jsdom
-node duman-testi.js
+node duman-testi.js    # yönetim paneli — 121 kontrol
+node site-testi.js     # tanıtım sitesi — 34 kontrol
 ```
 
-43 kontrol çalışır; hepsi ✓ ise sorun yok.
+Hepsi ✓ ise sorun yok.
 
 ---
 

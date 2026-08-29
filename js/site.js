@@ -4,6 +4,9 @@
    ═══════════════════════════════════════════════════════════ */
 
 const Site = {
+  ALANLAR: ['rzGelin', 'rzDamat', 'rzTel', 'rzMail', 'rzTip', 'rzPaket', 'rzSalon', 'rzSaat', 'rzNot'],
+  formVeri: {},
+  gonderildi: false,
   kapakIndex: 0,
   kapakZaman: null,
   seciliTarih: '',
@@ -13,7 +16,31 @@ const Site = {
 
   /* ═══════════ ANA ÇİZİM ═══════════ */
 
+  /** Kullanıcı forma bir şey yazmış mı? (yeniden çizim bunu silmemeli) */
+  formDolu() {
+    if (this.gonderildi) return true;
+    if (this.seciliTarih) return true;
+    return this.ALANLAR.some(id => {
+      const e = $('#' + id);
+      return e && e.value && e.value.trim() && !e.matches('select') ;
+    }) || !!Object.values(this.formVeri).filter(v => v && String(v).trim()).length;
+  },
+
+  /** Form değerlerini hafızaya al */
+  formKaydet() {
+    this.ALANLAR.forEach(id => { const e = $('#' + id); if (e) this.formVeri[id] = e.value; });
+  },
+
+  /** Hafızadaki değerleri forma geri koy */
+  formGeriYukle() {
+    this.ALANLAR.forEach(id => {
+      const e = $('#' + id);
+      if (e && this.formVeri[id] !== undefined && this.formVeri[id] !== '') e.value = this.formVeri[id];
+    });
+  },
+
   ciz() {
+    this.formKaydet();
     const i = Icerik.al();
     const kok = $('#g-anasayfa');
 
@@ -33,6 +60,7 @@ const Site = {
       <button class="randevu-fab" id="randevuFab">${ikon('takvim','ikon-s')} Randevu Al</button>`;
 
     this.olaylar();
+    this.formGeriYukle();
     this.kapakBaslat();
     this.gorselleriYukle();
   },
@@ -337,9 +365,13 @@ const Site = {
             ${(Icerik.al().paketler || []).map(p => `<option value="${kacis(p.ad)}">${kacis(p.ad)}</option>`).join('')}
           </select>
         </div>
-        <div class="alan tam">
+        <div class="alan yarim">
+          <label class="alan-etiket" for="rzSaat">Tercih ettiğin saat</label>
+          <input class="girdi" id="rzSaat" type="time" aria-label="Tercih ettiğin saat">
+        </div>
+        <div class="alan yarim">
           <label class="alan-etiket" for="rzSalon">Salon / mekan</label>
-          <input class="girdi" id="rzSalon" placeholder="Biliyorsan yaz, bilmiyorsan boş bırak">
+          <input class="girdi" id="rzSalon" placeholder="Biliyorsan yaz">
         </div>
         <div class="alan tam">
           <label class="alan-etiket" for="rzNot">Eklemek istediğin bir şey</label>
@@ -427,10 +459,15 @@ const Site = {
     if (!el) return;
     if (!this.seciliTarih) { el.innerHTML = ''; return; }
     const d = tarihCoz(this.seciliTarih);
+    const araliklar = (Veri.genel.doluSaatler || {})[this.seciliTarih] || [];
+
     el.innerHTML = `<div class="rz-secili-gun">
-      <div class="mini sonuk">Seçtiğin tarih</div>
-      <div class="tarih">${tarihYaz(this.seciliTarih)} · ${GUNLER[d.getDay()]}</div>
-    </div>`;
+        <div class="mini sonuk">Seçtiğin tarih</div>
+        <div class="tarih">${tarihYaz(this.seciliTarih)} · ${GUNLER[d.getDay()]}</div>
+      </div>
+      ${araliklar.length ? `<div class="uyari uyari-sari" style="margin-top:10px">${ikon('saat','ikon-s')}
+        <div>Bu tarihte <b>${araliklar.map(a => `${kacis(saatYaz(a.bas))}–${kacis(saatYaz(a.bit))}`).join(', ')}</b>
+        arası müsait değil. Tercih ettiğin saati bu aralık dışından seçmen iyi olur.</div></div>` : ''}`;
   },
 
   /* --- Talep gönder --- */
@@ -455,21 +492,23 @@ const Site = {
 
     try {
       await Veri.talepGonder({
-        gelinAd:  gelin,
-        damatAd:  deger('rzDamat'),
-        telefon:  tel,
-        email:    deger('rzMail'),
-        tarih:    this.seciliTarih,
-        tip:      deger('rzTip') || 'dugun',
-        paket:    deger('rzPaket'),
-        salon:    deger('rzSalon'),
-        not:      deger('rzNot')
+        gelinAd:     gelin,
+        damatAd:     deger('rzDamat'),
+        telefon:     tel,
+        email:       deger('rzMail'),
+        tarih:       this.seciliTarih,
+        saatTercihi: deger('rzSaat'),
+        tip:         deger('rzTip') || 'dugun',
+        paket:       deger('rzPaket'),
+        salon:       deger('rzSalon'),
+        not:         deger('rzNot')
       });
+      this.gonderildi = true;
 
       Bildirim.talepGeldi({
         gelinAd: gelin, damatAd: deger('rzDamat'), telefon: tel,
-        email: deger('rzMail'), tarih: this.seciliTarih,
-        tip: deger('rzTip'), paket: deger('rzPaket'), not: deger('rzNot')
+        email: deger('rzMail'), tarih: this.seciliTarih, saatTercihi: deger('rzSaat'),
+        tip: deger('rzTip'), paket: deger('rzPaket'), salon: deger('rzSalon'), not: deger('rzNot')
       });
 
       this.tesekkurGoster();
@@ -492,6 +531,7 @@ const Site = {
   },
 
   tesekkurGoster() {
+    this.formVeri = {};
     const i = Icerik.al();
     const alan = $('#randevuAlan');
     alan.innerHTML = `
@@ -570,7 +610,7 @@ const Site = {
       <div class="dipnot-ad">${kacis(i.studyo.ad)}</div>
       <div class="dipnot-alt">${kacis(i.studyo.unvan)}${i.studyo.sehir ? ' · ' + kacis(i.studyo.sehir) : ''}</div>
       <div class="dipnot-alt" style="margin-top:14px">© ${new Date().getFullYear()} · Tüm hakları saklıdır</div>
-      <button class="dipnot-yonetici" id="yoneticiGirisBtn">${ikon('kilit')} Yönetici girişi</button>
+      <a class="dipnot-yonetici" href="yonetim.html">${ikon('kilit')} Yönetici girişi</a>
     </footer>`;
   },
 
@@ -624,14 +664,19 @@ const Site = {
       window.open(`https://instagram.com/${b.dataset.ilInsta}`, '_blank')));
     $$('[data-il-harita]', kok).forEach(b => b.addEventListener('click', () => ac.harita(b.dataset.ilHarita)));
 
-    // Randevu
+    // Randevu — her değişiklikte değerleri sakla
+    this.ALANLAR.forEach(id => {
+      const e = $('#' + id, kok);
+      if (e) {
+        e.addEventListener('input',  () => { this.formVeri[id] = e.value; });
+        e.addEventListener('change', () => { this.formVeri[id] = e.value; });
+      }
+    });
+
     const gonder = $('#rzGonder', kok);
     if (gonder) gonder.addEventListener('click', () => this.talepGonder());
     this.takvimCiz();
     this.seciliGunCiz();
-
-    // Yönetici girişi
-    $('#yoneticiGirisBtn', kok).addEventListener('click', () => Uygulama.yoneticiGirisi());
 
     // Yüzen randevu butonu — kapaktan sonra görünsün
     const fab = $('#randevuFab');
@@ -640,10 +685,14 @@ const Site = {
       kaydir(hedef);
     });
     const kapak = $('.kapak', kok);
-    if (kapak && 'IntersectionObserver' in window) {
-      new IntersectionObserver(([x]) => {
-        fab.classList.toggle('gorunur', !x.isIntersecting);
-      }, { threshold: .12 }).observe(kapak);
+    const dipnot = $('.dipnot', kok);
+    if ('IntersectionObserver' in window) {
+      let kapakGorunur = true, dipnotGorunur = false;
+      const guncelle = () => fab.classList.toggle('gorunur', !kapakGorunur && !dipnotGorunur);
+      if (kapak) new IntersectionObserver(([x]) => { kapakGorunur = x.isIntersecting; guncelle(); },
+        { threshold: .12 }).observe(kapak);
+      if (dipnot) new IntersectionObserver(([x]) => { dipnotGorunur = x.isIntersecting; guncelle(); },
+        { threshold: .05 }).observe(dipnot);
     }
   }
 };

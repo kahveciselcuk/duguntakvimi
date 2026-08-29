@@ -22,6 +22,34 @@ function yeniId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 }
 
+/** Tahmin edilemez takip kodu — müşteriye gönderilen linkte kullanılır */
+function takipKodu() {
+  const harfler = 'abcdefghjkmnpqrstuvwxyz23456789';
+  let s = '';
+  if (window.crypto && crypto.getRandomValues) {
+    const b = new Uint8Array(28);
+    crypto.getRandomValues(b);
+    b.forEach(x => { s += harfler[x % harfler.length]; });
+  } else {
+    for (let i = 0; i < 28; i++) s += harfler[Math.floor(Math.random() * harfler.length)];
+  }
+  return s;
+}
+
+/** Saat aralığı çakışıyor mu? 'HH:MM' biçiminde */
+function saatCakisiyor(bas1, bit1, bas2, bit2) {
+  const dk = t => { const m = String(t || '').match(/^(\d{1,2}):(\d{2})/); return m ? +m[1] * 60 + +m[2] : null; };
+  const a1 = dk(bas1), b1 = dk(bit1), a2 = dk(bas2), b2 = dk(bit2);
+  if (a1 === null || b1 === null || a2 === null || b2 === null) return false;
+  return a1 < b2 && a2 < b1;
+}
+
+/** Takip bağlantısı üretir */
+function takipLinki(kod) {
+  const temel = location.origin + location.pathname.replace(/index\.html$/, '');
+  return `${temel}?takip=${encodeURIComponent(kod)}`;
+}
+
 /* ---------- Tarih ---------- */
 
 /** Date → "2026-08-29" */

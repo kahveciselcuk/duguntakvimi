@@ -4,12 +4,25 @@
       ".read": "auth != null && auth.token.firebase.sign_in_provider == 'password'",
       ".write": "auth != null && auth.token.firebase.sign_in_provider == 'password'",
       "genel": {
-        ".read": true
+        "icerik": {
+          ".read": true
+        },
+        "doluGunler": {
+          ".read": true
+        },
+        "doluSaatler": {
+          ".read": true
+        },
+        "takip": {
+          "$takipKodu": {
+            ".read": true
+          }
+        }
       },
       "talepler": {
         "$talep": {
-          ".write": "auth != null && !data.exists() && newData.exists()",
-          ".validate": "newData.hasChildren(['gelinAd','telefon','tarih']) && newData.child('gelinAd').isString() && newData.child('gelinAd').val().length <= 80 && newData.child('telefon').isString() && newData.child('telefon').val().length <= 30 && newData.child('tarih').isString() && newData.child('tarih').val().length == 10 && newData.child('durum').val() == 'yeni' && (!newData.hasChild('damatAd') || newData.child('damatAd').val().length <= 80) && (!newData.hasChild('email') || newData.child('email').val().length <= 120) && (!newData.hasChild('salon') || newData.child('salon').val().length <= 120) && (!newData.hasChild('paket') || newData.child('paket').val().length <= 80) && (!newData.hasChild('not') || newData.child('not').val().length <= 1000)"
+          ".write": "auth != null && (auth != null && auth.token.firebase.sign_in_provider == 'password' || (!data.exists() && newData.exists()))",
+          ".validate": "auth != null && auth.token.firebase.sign_in_provider == 'password' || (newData.hasChildren(['gelinAd','telefon','tarih']) && newData.child('gelinAd').isString() && newData.child('gelinAd').val().length <= 80 && newData.child('telefon').isString() && newData.child('telefon').val().length <= 30 && newData.child('tarih').isString() && newData.child('tarih').val().length == 10 && newData.child('durum').val() == 'yeni' && (!newData.hasChild('damatAd') || newData.child('damatAd').val().length <= 80) && (!newData.hasChild('email') || newData.child('email').val().length <= 120) && (!newData.hasChild('salon') || newData.child('salon').val().length <= 120) && (!newData.hasChild('paket') || newData.child('paket').val().length <= 80) && (!newData.hasChild('saatTercihi') || newData.child('saatTercihi').val().length <= 40) && (!newData.hasChild('not') || newData.child('not').val().length <= 1000))"
         }
       }
     }

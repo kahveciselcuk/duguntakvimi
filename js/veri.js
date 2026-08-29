@@ -11,6 +11,7 @@ const Veri = {
   mod: 'yerel',            // 'yerel' | 'bulut'
   durum: 'yerel',          // 'yerel' | 'baglaniyor' | 'cevrimici' | 'hata'
   rol: 'ziyaretci',        // 'ziyaretci' | 'yonetici'
+  sadeceZiyaretci: false,  // index.html (tanıtım sitesi) true yapar
   hazir: false,
   db: null,
   kullanici: null,
@@ -27,10 +28,11 @@ const Veri = {
     kapaliGunler: {}
   },
 
-  /* Herkese açık veriler: site içeriği ve dolu gün listesi */
+  /* Herkese açık veriler: site içeriği, dolu günler ve dolu saatler */
   genel: {
     icerik: {},
-    doluGunler: {}
+    doluGunler: {},
+    doluSaatler: {}
   },
 
   _dinleyiciler: [],
@@ -54,10 +56,10 @@ const Veri = {
     this.yereldenYukle();
 
     if (!this.bulutAyarliMi()) {
-      // Bulut yok: tek kullanıcılı yerel mod, yönetici sayılır
+      // Bulut yok: tek kullanıcılı yerel mod
       this.mod = 'yerel';
       this.durum = 'yerel';
-      this.rol = 'yonetici';
+      this.rol = this.sadeceZiyaretci ? 'ziyaretci' : 'yonetici';
       this.hazir = true;
       this.yayinla();
       return;
@@ -77,13 +79,15 @@ const Veri = {
       });
 
       this.kullanici = k;
-      this.rol = (k && !k.isAnonymous) ? 'yonetici' : 'ziyaretci';
+      this.rol = (!this.sadeceZiyaretci && k && !k.isAnonymous) ? 'yonetici' : 'ziyaretci';
 
       // Oturum sonradan değişirse (giriş / çıkış) sayfayı tazele
-      firebase.auth().onAuthStateChanged(u => {
-        const yeniRol = (u && !u.isAnonymous) ? 'yonetici' : 'ziyaretci';
-        if (yeniRol !== this.rol) location.reload();
-      });
+      if (!this.sadeceZiyaretci) {
+        firebase.auth().onAuthStateChanged(u => {
+          const yeniRol = (u && !u.isAnonymous) ? 'yonetici' : 'ziyaretci';
+          if (yeniRol !== this.rol) location.reload();
+        });
+      }
 
       await this.genelDinle();
 
@@ -91,7 +95,7 @@ const Veri = {
         await this.bulutuBagla();
       } else {
         // Ziyaretçi: talep yazabilmek için anonim oturum aç
-        if (!k) {
+        if (!firebase.auth().currentUser) {
           try { await firebase.auth().signInAnonymously(); }
           catch (e) { console.warn('Anonim oturum açılamadı:', e.code || e); }
         }
@@ -109,22 +113,54 @@ const Veri = {
     }
   },
 
-  /** Herkese açık düğüm: site içeriği + dolu günler */
+  /** Herkese açık düğümler — her biri ayrı ayrı dinlenir.
+      "genel" kökü topluca okunamaz; böylece takip kayıtları listelenemez. */
   genelDinle() {
-    return new Promise(coz => {
+    const dallar = ['icerik', 'doluGunler', 'doluSaatler'];
+    return Promise.all(dallar.map(dal => new Promise(coz => {
       let ilk = true;
-      this.db.ref(`${VERI_KOK}/genel`).on('value', anlik => {
-        const v = anlik.val() || {};
-        this.genel.icerik = v.icerik || {};
-        this.genel.doluGunler = v.doluGunler || {};
-        if (typeof Icerik !== 'undefined') Icerik.tazele();
+      this.db.ref(`${VERI_KOK}/genel/${dal}`).on('value', anlik => {
+        this.genel[dal] = anlik.val() || {};
+        if (dal === 'icerik' && typeof Icerik !== 'undefined') Icerik.tazele();
         this.yayinla();
         if (ilk) { ilk = false; coz(); }
       }, hata => {
-        console.warn('Genel veri okunamadı:', hata);
+        console.warn(`Genel/${dal} okunamadı:`, hata.code || hata);
         if (ilk) { ilk = false; coz(); }
       });
-    });
+    })));
+  },
+
+  /** Tek bir takip kaydını okur (müşteriye gönderilen link için) */
+  async takipOku(kod) {
+    if (!this.bulutAyarliMi()) {
+      // Bulut yoksa yerel kayıtlardan üret
+      const m = Veri.liste('musteriler').find(x => x.takipKodu === kod);
+      return m ? Hesap.takipOzeti(m) : null;
+    }
+    if (!firebase.apps.length) firebase.initializeApp(FIREBASE_AYAR);
+    const anlik = await firebase.database().ref(`${VERI_KOK}/genel/takip/${kod}`).once('value');
+    return anlik.val();
+  },
+
+  /** Müşterinin herkese açık takip özetini günceller */
+  takipYaz(m) {
+    if (!this.yoneticiMi() || !m || !m.takipKodu) return;
+    const ozet = Hesap.takipOzeti(m);
+    this.genel.takip = this.genel.takip || {};
+    this.genel.takip[m.takipKodu] = ozet;
+    if (this.mod === 'bulut' && this.db) {
+      this.db.ref(`${VERI_KOK}/genel/takip/${m.takipKodu}`).set(ozet)
+        .catch(e => console.error('Takip yazma hatası:', e));
+    }
+  },
+
+  takipSil(kod) {
+    if (!kod) return;
+    if (this.genel.takip) delete this.genel.takip[kod];
+    if (this.mod === 'bulut' && this.db && this.yoneticiMi()) {
+      this.db.ref(`${VERI_KOK}/genel/takip/${kod}`).remove().catch(() => {});
+    }
   },
 
   /** Herkese açık düğüme yazar (yalnızca yönetici) */
@@ -200,27 +236,58 @@ const Veri = {
   /* ---------- Dolu gün aynası ----------
      Çekimler + elle kapatılan günler, herkese açık düğüme yazılır.
      Ziyaretçi sadece "dolu" bilgisini görür; kimin olduğunu göremez. */
+  /** Tam gün dolu olanlar: çekim yapılan günler + tam gün kapatılanlar */
   doluGunleriHesapla() {
     const g = {};
     Object.values(this.d.etkinlikler || {}).forEach(e => { if (e.tarih) g[e.tarih] = true; });
-    Object.keys(this.d.kapaliGunler || {}).forEach(iso => { g[iso] = true; });
+    Object.values(this.d.kapaliGunler || {}).forEach(k => {
+      if (k.tarih && k.tamGun !== false) g[k.tarih] = true;
+    });
     return g;
+  },
+
+  /** Kısmi doluluk: { '2026-09-12': [{bas:'14:00', bit:'20:00'}] } */
+  doluSaatleriHesapla() {
+    const s = {};
+    Object.values(this.d.kapaliGunler || {}).forEach(k => {
+      if (!k.tarih || k.tamGun !== false) return;
+      (s[k.tarih] = s[k.tarih] || []).push({ bas: k.bas || '', bit: k.bit || '' });
+    });
+    return s;
   },
 
   doluGunleriGuncelle() {
     if (!this.yoneticiMi()) return;
-    const yeni = this.doluGunleriHesapla();
-    const eski = this.genel.doluGunler || {};
-    const ayni = Object.keys(yeni).length === Object.keys(eski).length
-              && Object.keys(yeni).every(k => eski[k]);
-    if (ayni) return;
-    this.genelYaz('doluGunler', yeni);
+
+    const yeniG = this.doluGunleriHesapla();
+    const eskiG = this.genel.doluGunler || {};
+    const gunAyni = Object.keys(yeniG).length === Object.keys(eskiG).length
+                 && Object.keys(yeniG).every(k => eskiG[k]);
+    if (!gunAyni) this.genelYaz('doluGunler', yeniG);
+
+    const yeniS = this.doluSaatleriHesapla();
+    const eskiS = this.genel.doluSaatler || {};
+    if (JSON.stringify(yeniS) !== JSON.stringify(eskiS)) this.genelYaz('doluSaatler', yeniS);
   },
 
-  gunKapali(iso) { return !!(this.d.kapaliGunler || {})[iso]; },
+  /** Gün tamamen kapalı mı? */
+  gunKapali(iso) {
+    const k = (this.d.kapaliGunler || {})[iso];
+    return !!k && k.tamGun !== false;
+  },
 
-  gunKapat(iso, sebep = '') {
-    this.yaz('kapaliGunler', { id: iso, tarih: iso, sebep });
+  /** Gündeki kapalı saat aralıkları (tam gün kapalıysa boş döner) */
+  kapaliAraliklar(iso) {
+    const k = (this.d.kapaliGunler || {})[iso];
+    if (!k || k.tamGun !== false) return [];
+    return [{ bas: k.bas || '', bit: k.bit || '', sebep: k.sebep || '' }];
+  },
+
+  /** Gün üzerinde herhangi bir kısıt var mı? */
+  gunKisitli(iso) { return !!(this.d.kapaliGunler || {})[iso]; },
+
+  gunKapat(iso, { sebep = '', tamGun = true, bas = '', bit = '' } = {}) {
+    this.yaz('kapaliGunler', { id: iso, tarih: iso, sebep, tamGun, bas, bit });
     this.doluGunleriGuncelle();
   },
 
@@ -306,7 +373,8 @@ const Veri = {
       this.db.ref(`${VERI_KOK}/${kol}/${id}`).set(kayit)
         .catch(e => { console.error('Yazma hatası:', e); Arayuz.bildir('Buluta yazılamadı', 'hata'); });
     }
-    if (kol === 'etkinlikler') this.doluGunleriGuncelle();
+    if (kol === 'etkinlikler' || kol === 'kapaliGunler') this.doluGunleriGuncelle();
+    if (kol === 'musteriler' && kayit.takipKodu) this.takipYaz(kayit);
     return id;
   },
 
@@ -318,11 +386,13 @@ const Veri = {
       this.db.ref(`${VERI_KOK}/${kol}/${id}`).remove()
         .catch(e => console.error('Silme hatası:', e));
     }
-    if (kol === 'etkinlikler') this.doluGunleriGuncelle();
+    if (kol === 'etkinlikler' || kol === 'kapaliGunler') this.doluGunleriGuncelle();
   },
 
   /** Müşteriyi ve ona bağlı tüm kayıtları siler */
   musteriSil(mid) {
+    const m = this.al('musteriler', mid);
+    if (m && m.takipKodu) this.takipSil(m.takipKodu);
     ['etkinlikler', 'odemeler', 'taksitler', 'giderler', 'randevular'].forEach(kol => {
       Object.values(this.d[kol])
         .filter(x => x.musteriId === mid)
@@ -569,6 +639,37 @@ const Hesap = {
       say[k] = (say[k] || 0) + 1;
     });
     return Object.entries(say).sort((a, b) => b[1] - a[1]);
+  },
+
+  /* ---------- Müşteri takip sayfası ---------- */
+
+  /** Müşteriye gönderilen linkte gösterilecek özet.
+      Yalnızca o çiftin kendi bilgileri; başka müşteri verisi içermez. */
+  takipOzeti(m) {
+    if (!m) return null;
+    const etkinlikler = this.etkinlikler(m.id).map(e => ({
+      tip: e.tip || 'dugun',
+      tipAd: etkinlikTipi(e.tip).ad,
+      tarih: e.tarih || '',
+      saat: e.saat || '',
+      salon: e.salonAd || ''
+    }));
+    const toplam = this.paketToplam(m);
+    const odenen = this.odenen(m.id);
+    const asama = asamaGuvenli(m.asama);
+
+    return {
+      ad: this.ad(m),
+      asama,
+      asamaAd: asamaAd(asama),
+      asamaSira: asamaIndex(asama) + 1,
+      asamaToplam: ASAMALAR.length,
+      asamaTarih: m.asamaTarih || {},
+      etkinlikler,
+      paketAd: (m.paket && m.paket.ad) || '',
+      toplam, odenen, kalan: Math.max(0, toplam - odenen),
+      guncelleme: Date.now()
+    };
   },
 
   /* ---------- Randevu talepleri ---------- */

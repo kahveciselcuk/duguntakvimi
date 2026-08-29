@@ -614,3 +614,68 @@ body.ziyaretci #uygulama { padding-top: 0; padding-bottom: 0; }
   text-align: left;
 }
 .giris-kutu .alan { margin-bottom: 12px; }
+
+/* ═══════════════════════════════════════════════
+   MÜŞTERİ TAKİP SAYFASI
+   ═══════════════════════════════════════════════ */
+.takip-sayfa {
+  max-width: 660px;
+  margin: 0 auto;
+  padding: 0 16px calc(60px + var(--guvenli-alt));
+}
+
+.takip-ust {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: calc(20px + var(--guvenli-ust)) 0 26px;
+}
+.takip-marka-ad {
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 18px;
+  letter-spacing: -.01em;
+}
+.takip-marka-alt {
+  font-size: 10px;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: var(--metin-3);
+  margin-top: 2px;
+}
+
+.takip-kart {
+  background: var(--yuzey);
+  border: 1px solid var(--cizgi);
+  border-radius: var(--r-xl);
+  box-shadow: var(--golge-2);
+  padding: 30px 22px 28px;
+}
+@media (min-width: 700px) { .takip-kart { padding: 40px 38px 34px; } }
+
+.takip-durum {
+  margin-top: 22px;
+  padding: 16px 18px;
+  border-radius: var(--r-m);
+  background: var(--vurgu-soft);
+  border: 1px solid var(--vurgu-cizgi);
+}
+.takip-durum.tamam { background: var(--yesil-soft); border-color: var(--yesil-cizgi); }
+.takip-durum-ust {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* Yüzen "Randevu Al" butonu dipnottaki bağlantıyı örtmesin */
+.dipnot { padding-bottom: calc(96px + var(--guvenli-alt)); }
+.dipnot-yonetici {
+  position: relative;
+  z-index: 46;
+  background: var(--yuzey);
+}
+@media (min-width: 700px) {
+  .dipnot { padding-bottom: calc(48px + var(--guvenli-alt)); }
+}

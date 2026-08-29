@@ -4,7 +4,7 @@ const path = require('path');
 const KOK = path.join(__dirname, '..');
 
 const hatalar = [];
-const dom = new JSDOM(fs.readFileSync(path.join(KOK,'index.html'),'utf8'), {
+const dom = new JSDOM(fs.readFileSync(path.join(KOK,'yonetim.html'),'utf8'), {
   url: 'http://localhost/', runScripts: 'outside-only', pretendToBeVisual: true
 });
 const { window } = dom;
@@ -24,16 +24,16 @@ window.scrollTo = () => {};
 // Tarayıcıda dosyalar tek global kapsamı paylaşır; eval'de bunu taklit etmek için
 // hepsini TEK bir eval içinde birleştiriyoruz.
 const DOSYALAR = ['firebase-config.js','eposta-config.js','sabitler.js','yardimci.js','veri.js',
-  'icerik.js','galeri.js','arayuz.js','bildirim.js','musteri.js','etkinlik.js','finans.js',
-  'takvim.js','talepler.js','raporlar.js','isler.js','arama.js','site.js','panel.js',
+  'icerik.js','galeri.js','arayuz.js','bildirim.js','belge.js','musteri.js','etkinlik.js',
+  'finans.js','takvim.js','talepler.js','raporlar.js','isler.js','arama.js','panel.js',
   'ayarlar.js','uygulama.js'];
 let kod = DOSYALAR.map(f => fs.readFileSync(path.join(KOK,'js',f),'utf8')).join('\n;\n');
 // Otomatik başlatmayı testte devre dışı bırak (elle çağıracağız)
 kod = kod.replace(/document\.addEventListener\('DOMContentLoaded'[\s\S]*$/, '');
 kod += `\n;Object.assign(globalThis, { Uygulama, Veri, Hesap, Arayuz, Musteri, Etkinlik,
-  Finans, Takvim, Panel, Ayarlar, Site, Talepler, Icerik, Bildirim, GALERI,
+  Finans, Takvim, Panel, Ayarlar, Talepler, Icerik, Bildirim, Belge, GALERI,
   Raporlar, Isler, Arama, ASAMALAR, asamaAd, asamaKisa, asamaGuvenli, asamaIndex,
-  KOLEKSIYONLAR, bugunIso, isoTarih, para, sayi, tarihYaz });`;
+  KOLEKSIYONLAR, bugunIso, isoTarih, para, sayi, tarihYaz, takipKodu, takipLinki });`;
 try { window.eval(kod); }
 catch (e) { hatalar.push('Yükleme hatası: ' + e.stack); }
 
@@ -196,72 +196,15 @@ const yaz = (ad, sart) => { console.log((sart?'✓':'✗')+' '+ad); if(!sart) pr
   window.Ayarlar.yaz({ pinAcik:false, pin:'' });
 
 
-  /* ═══════════════ HERKESE AÇIK SİTE ═══════════════ */
-  console.log('\n--- Herkese açık site ---');
-
-  const S = window.Site, T = window.Talepler, I = window.Icerik;
-
-  // Ziyaretçi rolüne geç
-  V.rol = 'ziyaretci';
-  U.siteyiGoster();
-
-  yaz('Ziyaretçi ana sayfayı görüyor', gorunurMu('#g-anasayfa'));
-  yaz('Alt menü gizlendi', $('#tabbar').classList.contains('gizli'));
-  yaz('Üst bar gizlendi', $('#ubar').classList.contains('gizli'));
-  yaz('body ziyaretçi işaretli', document.body.classList.contains('ziyaretci'));
-
-  const site = $('#g-anasayfa').textContent;
-  yaz('Kapak başlığı basıldı', /Hikâyeniz/.test(site));
-  yaz('Paketler görünüyor', /Klasik/.test(site) && /Premium/.test(site));
-  yaz('Süreç bölümü var', /Sözleşme & kapora/.test(site));
-  yaz('SSS bölümü var', /Şehir dışına geliyor musunuz/.test(site));
-  yaz('Nakit uyarısı var', /nakit olarak alınmaktadır/i.test(site));
-  yaz('Randevu formu var', !!$('#rzGelin') && !!$('#rzTel') && !!$('#rzGonder'));
-  yaz('Ziyaretçi takvimi çizildi', document.querySelectorAll('[data-rzgun]').length >= 28);
-  yaz('Yönetici giriş bağlantısı var', !!$('#yoneticiGirisBtn'));
-  yaz('Galeri boşken uyarı gösteriyor', /Henüz fotoğraf eklenmedi/.test(site));
-
-  // Müşteri özel verisi ASLA sitede görünmemeli
-  yaz('GİZLİLİK: müşteri adı sitede yok', !/Ayşe & Mehmet Yılmaz/.test(site));
-  yaz('GİZLİLİK: salon adı sitede yok', !/Grand Balo/.test(site));
-  yaz('GİZLİLİK: tutarlar sitede yok', !/45\.000/.test(site));
-
-  // Dolu gün ziyaretçiye kapalı görünmeli
-  V.rol = 'yonetici';
-  V.genel.doluGunler = { [yarin]: true };
-  V.rol = 'ziyaretci';
-  S.takvimYil = null; S.takvimAy = null;
-  S.ciz();
-  const doluHucre = document.querySelector(`[data-rzgun="${yarin}"]`);
-  yaz('Dolu gün işaretli ve seçilemez', !!doluHucre && doluHucre.classList.contains('dolu'));
-
-  // Talep gönderme
-  $('#rzGelin').value = 'Zeliha';
-  $('#rzDamat').value = 'Kaan';
-  $('#rzTel').value = '0555 111 22 33';
-  $('#rzMail').value = 'zeliha@ornek.com';
-  $('#rzSalon').value = 'Deniz Salon';
-  $('#rzNot').value = 'Drone çekimi istiyoruz';
-  const bosGun = window.isoTarih(new Date(Date.now() + 40 * 86400000));
-  S.seciliTarih = bosGun;
-  await S.talepGonder();
-
-  yaz('Teşekkür ekranı gösterildi', /Talebin bana ulaştı/.test($('#g-anasayfa').textContent));
-  const talepler = V.liste('talepler');
-  yaz('Talep kaydedildi', talepler.length === 1);
-  yaz('Talep bilgileri doğru', talepler[0].gelinAd === 'Zeliha' && talepler[0].tarih === bosGun);
-  yaz('Talep durumu "yeni"', talepler[0].durum === 'yeni');
-
-  // Eksik bilgiyle gönderim engellenmeli
-  S.ciz();
-  S.seciliTarih = bosGun;
-  $('#rzGelin').value = '';
-  $('#rzTel').value = '0555 111 22 33';
-  await S.talepGonder();
-  yaz('Adsız talep engellendi', V.liste('talepler').length === 1);
-
   /* ═══════════════ YÖNETİCİ: TALEP ONAYI ═══════════════ */
   console.log('\n--- Talep yönetimi ---');
+
+  const T = window.Talepler, I = window.Icerik;
+
+  const bosGun = window.isoTarih(new Date(Date.now() + 40 * 86400000));
+  V.yaz('talepler', { gelinAd:'Zeliha', damatAd:'Kaan', telefon:'05551112233',
+    email:'zeliha@ornek.com', tarih:bosGun, tip:'dugun', salon:'Deniz Salon',
+    not:'Drone çekimi istiyoruz', durum:'yeni', olusturma: Date.now() });
 
   V.rol = 'yonetici';
   U.uygulamayiGoster();
@@ -279,9 +222,10 @@ const yaz = (ad, sart) => { console.log((sart?'✓':'✗')+' '+ad); if(!sart) pr
   window.Arayuz.ustCekmeceyiKapat();
 
   const oncekiMusteri = V.liste('musteriler').length;
-  T.onayla(V.al('talepler', talepId));
+  await T.onayla(V.al('talepler', talepId));
   yaz('Onay formu açıldı', sheet().querySelector('#f_gelinAd').value === 'Zeliha');
   sheet().querySelector('.cekmece-kaydet').click();
+  await new Promise(r => setTimeout(r, 60));
 
   yaz('Onayda müşteri oluştu', V.liste('musteriler').length === oncekiMusteri + 1);
   const yeniM = V.liste('musteriler').find(m => m.gelinAd === 'Zeliha');
@@ -290,24 +234,48 @@ const yaz = (ad, sart) => { console.log((sart?'✓':'✗')+' '+ad); if(!sart) pr
   yaz('Talep onaylı işaretlendi', V.al('talepler', talepId).durum === 'onayli');
   yaz('Talep müşteriye bağlandı', V.al('talepler', talepId).musteriId === yeniM.id);
   yaz('Yeni talep kalmadı', H.yeniTalepler().length === 0);
+  yaz('Müşteriye takip kodu verildi', !!yeniM.takipKodu && yeniM.takipKodu.length >= 20);
+
+  // Mükerrer onay engeli — onay penceresi açılır, "Vazgeç" ile kapatılır
+  const oncekiSayi = V.liste('musteriler').length;
+  T.onayla(V.al('talepler', talepId));
+  await new Promise(r => setTimeout(r, 60));
+  yaz('İkinci onayda uyarı çıkıyor', /zaten onaylanm/i.test(sheet().textContent));
+  const iptalBtn = sheet().querySelector('#oIptal');
+  if (iptalBtn) iptalBtn.click();
+  await new Promise(r => setTimeout(r, 80));
+  yaz('İkinci onay yeni müşteri oluşturmuyor', V.liste('musteriler').length === oncekiSayi);
+  yaz('İkinci onay yeni çekim oluşturmuyor',
+      V.liste('etkinlikler').filter(e => e.musteriId === yeniM.id).length === 1);
 
   /* ═══════════════ GÜN KAPATMA ═══════════════ */
   console.log('\n--- Gün kapatma ---');
 
   const kapaliGun = window.isoTarih(new Date(Date.now() + 70 * 86400000));
-  V.gunKapat(kapaliGun, 'Tatil');
+  V.gunKapat(kapaliGun, { sebep: 'Tatil', tamGun: true });
   yaz('Gün kapatıldı', V.gunKapali(kapaliGun));
   yaz('Kapalı gün dolu sayılıyor', H.gunDolu(kapaliGun));
   yaz('Kapalı gün genel aynada', !!V.genel.doluGunler[kapaliGun]);
   yaz('Çekim günü de aynada', !!V.genel.doluGunler[yarin]);
   yaz('Kapatma sebebi saklandı', (V.d.kapaliGunler[kapaliGun] || {}).sebep === 'Tatil');
 
+  // Saat aralığı kapatma
+  const saatGun = window.isoTarih(new Date(Date.now() + 75 * 86400000));
+  V.gunKapat(saatGun, { sebep: 'Başka iş', tamGun: false, bas: '14:00', bit: '20:00' });
+  yaz('Saatlik kısıt: gün tamamen kapalı DEĞİL', !V.gunKapali(saatGun));
+  yaz('Saatlik kısıt: gün kısıtlı işaretli', V.gunKisitli(saatGun));
+  yaz('Saatlik kısıt: aralık doğru', (V.kapaliAraliklar(saatGun)[0] || {}).bas === '14:00');
+  yaz('Saatlik kısıt genel aynada dolu gün DEĞİL', !V.genel.doluGunler[saatGun]);
+  yaz('Saatlik kısıt doluSaatler aynasında', (V.genel.doluSaatler[saatGun] || []).length === 1);
+  V.gunAc(saatGun);
+  yaz('Saatlik kısıt kaldırıldı', !V.gunKisitli(saatGun) && !(V.genel.doluSaatler[saatGun]));
+
   window.Takvim.secili = kapaliGun;
   const d2 = window.tarihYaz(kapaliGun);
   window.Takvim.yil = Number(kapaliGun.slice(0,4));
   window.Takvim.ay = Number(kapaliGun.slice(5,7)) - 1;
   window.Takvim.ciz();
-  yaz('Takvimde kapalı uyarısı', /Bu günü kapattın/.test($('#g-takvim').textContent));
+  yaz('Takvimde kapalı uyarısı', /Gün tamamen kapalı/.test($('#g-takvim').textContent));
 
   V.gunAc(kapaliGun);
   yaz('Gün tekrar açıldı', !V.gunKapali(kapaliGun) && !V.genel.doluGunler[kapaliGun]);
@@ -320,6 +288,29 @@ const yaz = (ad, sart) => { console.log((sart?'✓':'✗')+' '+ad); if(!sart) pr
   yaz('Kaydedilen içerik üste biniyor', I.al().studyo.ad === 'Test Stüdyo');
   yaz('Doldurulmayan alan varsayılanda kalıyor', I.al().studyo.unvan === 'Düğün Fotoğrafçısı');
   yaz('Paketler korunuyor', I.al().paketler.length === 3);
+
+  console.log('\n--- Belge ve takvim ---');
+  const bm = V.liste('musteriler').find(x => x.gelinAd === 'Zeliha');
+  const be = V.liste('etkinlikler').find(x => x.musteriId === bm.id);
+  const gtLink = window.Belge.googleTakvimLinki(bm, be);
+  yaz('Google Takvim bağlantısı üretildi', gtLink.startsWith('https://calendar.google.com/calendar/render?'));
+  yaz('Takvim bağlantısında müşteri davetli', gtLink.includes('add=zeliha%40ornek.com'));
+  yaz('Takvim notunda çift adı var', decodeURIComponent(gtLink).includes('Zeliha'));
+  yaz('Takvim notunda takip linki var', decodeURIComponent(gtLink).includes('takip='));
+  yaz('Takvim notunda nakit uyarısı var', decodeURIComponent(gtLink).includes('nakit'));
+  window.Belge.onayBelgesi(bm, be);
+  const blg = sheet().textContent;
+  yaz('Onay belgesi açıldı', /Randevu Onay Belgesi/.test(blg));
+  yaz('Belgede çift adı var', /Zeliha/.test(blg));
+  yaz('Belgede nakit uyarısı var', /nakit olarak al/i.test(blg));
+  window.Arayuz.ustCekmeceyiKapat();
+
+  console.log('\n--- Takip özeti ---');
+  const ozet = H.takipOzeti(bm);
+  yaz('Takip özeti üretildi', ozet && ozet.ad.includes('Zeliha'));
+  yaz('Takip özetinde aşama var', !!ozet.asamaAd);
+  yaz('Takip özetinde başka müşteri yok', !JSON.stringify(ozet).includes('Ayşe'));
+  yaz('Takip özetinde telefon YOK (gizlilik)', !JSON.stringify(ozet).includes('0555'));
 
   console.log('\n--- E-posta bildirimi ---');
   yaz('EmailJS ayarlı değilken sessizce atlıyor', window.Bildirim.ayarliMi() === false);

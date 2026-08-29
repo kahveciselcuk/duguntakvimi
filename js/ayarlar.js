@@ -3,7 +3,7 @@
    ═══════════════════════════════════════════════════════════ */
 
 /* Realtime Database güvenlik kuralları — Firebase Console → Rules'a yapıştırılır */
-const FIREBASE_KURALLARI = "{\n  \"rules\": {\n    \"duguntakvimi\": {\n      \".read\": \"auth != null && auth.token.firebase.sign_in_provider == 'password'\",\n      \".write\": \"auth != null && auth.token.firebase.sign_in_provider == 'password'\",\n      \"genel\": {\n        \".read\": true\n      },\n      \"talepler\": {\n        \"$talep\": {\n          \".write\": \"auth != null && !data.exists() && newData.exists()\",\n          \".validate\": \"newData.hasChildren(['gelinAd','telefon','tarih']) && newData.child('gelinAd').isString() && newData.child('gelinAd').val().length <= 80 && newData.child('telefon').isString() && newData.child('telefon').val().length <= 30 && newData.child('tarih').isString() && newData.child('tarih').val().length == 10 && newData.child('durum').val() == 'yeni' && (!newData.hasChild('damatAd') || newData.child('damatAd').val().length <= 80) && (!newData.hasChild('email') || newData.child('email').val().length <= 120) && (!newData.hasChild('salon') || newData.child('salon').val().length <= 120) && (!newData.hasChild('paket') || newData.child('paket').val().length <= 80) && (!newData.hasChild('not') || newData.child('not').val().length <= 1000)\"\n        }\n      }\n    }\n  }\n}";
+const FIREBASE_KURALLARI = "{\n  \"rules\": {\n    \"duguntakvimi\": {\n      \".read\": \"auth != null && auth.token.firebase.sign_in_provider == 'password'\",\n      \".write\": \"auth != null && auth.token.firebase.sign_in_provider == 'password'\",\n      \"genel\": {\n        \"icerik\": {\n          \".read\": true\n        },\n        \"doluGunler\": {\n          \".read\": true\n        },\n        \"doluSaatler\": {\n          \".read\": true\n        },\n        \"takip\": {\n          \"$takipKodu\": {\n            \".read\": true\n          }\n        }\n      },\n      \"talepler\": {\n        \"$talep\": {\n          \".write\": \"auth != null && (auth != null && auth.token.firebase.sign_in_provider == 'password' || (!data.exists() && newData.exists()))\",\n          \".validate\": \"auth != null && auth.token.firebase.sign_in_provider == 'password' || (newData.hasChildren(['gelinAd','telefon','tarih']) && newData.child('gelinAd').isString() && newData.child('gelinAd').val().length <= 80 && newData.child('telefon').isString() && newData.child('telefon').val().length <= 30 && newData.child('tarih').isString() && newData.child('tarih').val().length == 10 && newData.child('durum').val() == 'yeni' && (!newData.hasChild('damatAd') || newData.child('damatAd').val().length <= 80) && (!newData.hasChild('email') || newData.child('email').val().length <= 120) && (!newData.hasChild('salon') || newData.child('salon').val().length <= 120) && (!newData.hasChild('paket') || newData.child('paket').val().length <= 80) && (!newData.hasChild('saatTercihi') || newData.child('saatTercihi').val().length <= 40) && (!newData.hasChild('not') || newData.child('not').val().length <= 1000))\"\n        }\n      }\n    }\n  }\n}";
 
 const Ayarlar = {
   varsayilan: { tema: 'acik', pin: '', pinAcik: false, studyo: '' },
@@ -107,6 +107,22 @@ const Ayarlar = {
               <div class="satir-alt">Daha önce indirdiğin .json dosyasını seç</div></div>
             ${ikon('ileri','ikon-s satir-ok')}
           </button>
+        </div>
+
+        ${Arayuz.bolum('E-posta bildirimi')}
+        <div class="kart">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+            <div style="min-width:0">
+              <div class="kalin">${Bildirim.ayarliMi() ? 'EmailJS bağlı' : 'Ayarlanmadı'}</div>
+              <div class="senk ${Bildirim.ayarliMi() ? 'cevrimici' : 'yerel'}" style="margin-top:5px">
+                <span class="nokta"></span>${Bildirim.ayarliMi()
+                  ? kacis((EPOSTA_AYAR.studyoEpostasi || '') + ' adresine bildirim gider')
+                  : 'Yeni talep ve onaylarda mail gitmiyor'}</div>
+            </div>
+            ${ikon('mail','ikon-l')}
+          </div>
+          ${!Bildirim.ayarliMi() ? `<div class="uyari uyari-mavi" style="margin-top:12px">${ikon('uyari','ikon-s')}
+            <div>Kurulum için <code>js/eposta-config.js</code> dosyasındaki adımları izleyin (~5 dakika, ücretsiz).</div></div>` : ''}
         </div>
 
         ${Arayuz.bolum('Bulut')}
@@ -306,18 +322,31 @@ const Ayarlar = {
         ${adim(4, 'Web uygulaması ekle', 'Project Settings (⚙️) → Your apps → Web (&lt;/&gt;) simgesi. Sana apiKey, databaseURL gibi bilgileri verecek.')}
         ${adim(5, 'Bilgileri dosyaya yapıştır', '<code>js/firebase-config.js</code> dosyasını aç, FIREBASE_AYAR içindeki tırnakları doldur ve kaydet.')}
         ${adim(6, 'Kuralları kilitle', 'Realtime Database → Rules sekmesine aşağıdaki kuralı yapıştır ve Publish\'e bas.')}
-        <div class="kart" style="font-family:ui-monospace,Menlo,monospace;font-size:10.5px;line-height:1.55;white-space:pre-wrap;word-break:break-all;max-height:230px;overflow-y:auto">{
+        <div class="kart" style="font-family:ui-monospace,Menlo,monospace;font-size:10px;line-height:1.5;white-space:pre-wrap;word-break:break-all;max-height:220px;overflow-y:auto">{
   "rules": {
     "duguntakvimi": {
       ".read": "auth != null &amp;&amp; auth.token.firebase.sign_in_provider == 'password'",
       ".write": "auth != null &amp;&amp; auth.token.firebase.sign_in_provider == 'password'",
       "genel": {
-        ".read": true
+        "icerik": {
+          ".read": true
+        },
+        "doluGunler": {
+          ".read": true
+        },
+        "doluSaatler": {
+          ".read": true
+        },
+        "takip": {
+          "$takipKodu": {
+            ".read": true
+          }
+        }
       },
       "talepler": {
         "$talep": {
-          ".write": "auth != null &amp;&amp; !data.exists() &amp;&amp; newData.exists()",
-          ".validate": "newData.hasChildren(['gelinAd','telefon','tarih']) &amp;&amp; newData.child('gelinAd').isString() &amp;&amp; newData.child('gelinAd').val().length &lt;= 80 &amp;&amp; newData.child('telefon').isString() &amp;&amp; newData.child('telefon').val().length &lt;= 30 &amp;&amp; newData.child('tarih').isString() &amp;&amp; newData.child('tarih').val().length == 10 &amp;&amp; newData.child('durum').val() == 'yeni' &amp;&amp; (!newData.hasChild('damatAd') || newData.child('damatAd').val().length &lt;= 80) &amp;&amp; (!newData.hasChild('email') || newData.child('email').val().length &lt;= 120) &amp;&amp; (!newData.hasChild('salon') || newData.child('salon').val().length &lt;= 120) &amp;&amp; (!newData.hasChild('paket') || newData.child('paket').val().length &lt;= 80) &amp;&amp; (!newData.hasChild('not') || newData.child('not').val().length &lt;= 1000)"
+          ".write": "auth != null &amp;&amp; (auth != null &amp;&amp; auth.token.firebase.sign_in_provider == 'password' || (!data.exists() &amp;&amp; newData.exists()))",
+          ".validate": "auth != null &amp;&amp; auth.token.firebase.sign_in_provider == 'password' || (newData.hasChildren(['gelinAd','telefon','tarih']) &amp;&amp; newData.child('gelinAd').isString() &amp;&amp; newData.child('gelinAd').val().length &lt;= 80 &amp;&amp; newData.child('telefon').isString() &amp;&amp; newData.child('telefon').val().length &lt;= 30 &amp;&amp; newData.child('tarih').isString() &amp;&amp; newData.child('tarih').val().length == 10 &amp;&amp; newData.child('durum').val() == 'yeni' &amp;&amp; (!newData.hasChild('damatAd') || newData.child('damatAd').val().length &lt;= 80) &amp;&amp; (!newData.hasChild('email') || newData.child('email').val().length &lt;= 120) &amp;&amp; (!newData.hasChild('salon') || newData.child('salon').val().length &lt;= 120) &amp;&amp; (!newData.hasChild('paket') || newData.child('paket').val().length &lt;= 80) &amp;&amp; (!newData.hasChild('saatTercihi') || newData.child('saatTercihi').val().length &lt;= 40) &amp;&amp; (!newData.hasChild('not') || newData.child('not').val().length &lt;= 1000))"
         }
       }
     }

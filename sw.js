@@ -4,11 +4,12 @@
    dosyaları indirir. Güncelleme yaptıysan artır.
    ═══════════════════════════════════════════════ */
 
-const SURUM = 'dt-v7';
+const SURUM = 'dt-v8';
 
 const DOSYALAR = [
   './',
   './index.html',
+  './yonetim.html',
   './manifest.json',
   './css/base.css',
   './css/layout.css',
@@ -23,6 +24,9 @@ const DOSYALAR = [
   './js/galeri.js',
   './js/arayuz.js',
   './js/bildirim.js',
+  './js/belge.js',
+  './js/takip.js',
+  './js/uygulama-site.js',
   './js/musteri.js',
   './js/etkinlik.js',
   './js/finans.js',
