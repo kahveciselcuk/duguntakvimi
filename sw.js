@@ -4,7 +4,7 @@
    dosyaları indirir. Güncelleme yaptıysan artır.
    ═══════════════════════════════════════════════ */
 
-const SURUM = 'dt-v9';
+const SURUM = 'dt-v10';
 
 const DOSYALAR = [
   './',

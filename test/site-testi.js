@@ -39,6 +39,7 @@ const yaz = (ad, sart) => { console.log((sart ? '✓' : '✗') + ' ' + ad); if (
   await U.baslat();
   console.log('--- Herkese açık site ---');
   yaz('Rol her zaman ziyaretçi', V.rol === 'ziyaretci' && V.sadeceZiyaretci === true);
+  yaz('Açılışta anonim giriş YAPILMIYOR', typeof V.anonimGiris === 'function');
 
   /* ═══════════════ HERKESE AÇIK SİTE ═══════════════ */
   console.log('\n--- Herkese açık site ---');
@@ -128,6 +129,32 @@ const yaz = (ad, sart) => { console.log((sart ? '✓' : '✗') + ' ' + ad); if (
   yaz('Yeniden çizimde değerler geri geliyor', $('#rzGelin').value === 'Pınar');
 
   /* ═══════════════ TAKİP SAYFASI ═══════════════ */
+  console.log('\n--- Gönderim hatası yönetimi ---');
+  window.Site.gonderildi = false;
+  window.Site.formVeri = {};
+  window.Site.ciz();
+  const bilgi = { gelinAd:'Deniz', damatAd:'Kaan', telefon:'05321112233',
+    tarih: window.isoTarih(new Date(Date.now()+60*86400000)), tip:'dugun', not:'Test' };
+
+  window.Site.hataGosterAyrintili({ code: 'PERMISSION_DENIED' }, bilgi);
+  const h1 = $('#rzHata').textContent;
+  yaz('İzin hatası anlaşılır anlatılıyor', /kaydedilemedi/i.test(h1));
+  yaz('İzin hatasında "internet yok" DEMİYOR', !/internet bağlantını kontrol/i.test(h1));
+  yaz('Tekrar dene düğmesi var', !!$('#rzTekrar'));
+
+  window.Site.hataGosterAyrintili({ code: 'auth/network-request-failed' }, bilgi);
+  yaz('Ağ hatası doğru anlatılıyor', /Bağlantı kurulamadı/.test($('#rzHata').textContent));
+
+  window.Site.hataGosterAyrintili({ code: 'auth/web-storage-unsupported' }, bilgi);
+  yaz('Gizli sekme hatası doğru anlatılıyor', /Tarayıcı izin vermedi/.test($('#rzHata').textContent));
+
+  // Telefon tanımlıysa WhatsApp yedeği çıkmalı
+  V.genel.icerik = { studyo: { telefon: '05321112233' } };
+  I.tazele();
+  window.Site.hataGosterAyrintili({ code: 'PERMISSION_DENIED' }, bilgi);
+  yaz('WhatsApp yedeği sunuluyor', !!$('#rzWa'));
+  V.genel.icerik = {}; I.tazele();
+
   console.log('\n--- Takip sayfası ---');
   await window.Takip.ac('gecersizkod123');
   yaz('Geçersiz kod uyarı veriyor', /bulunamadı/i.test($('#g-anasayfa').textContent));

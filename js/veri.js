@@ -94,11 +94,9 @@ const Veri = {
       if (this.yoneticiMi()) {
         await this.bulutuBagla();
       } else {
-        // Ziyaretçi: talep yazabilmek için anonim oturum aç
-        if (!firebase.auth().currentUser) {
-          try { await firebase.auth().signInAnonymously(); }
-          catch (e) { console.warn('Anonim oturum açılamadı:', e.code || e); }
-        }
+        /* Ziyaretçi için burada oturum AÇILMAZ.
+           Siteyi gezen herkese hesap oluşmasın diye anonim giriş
+           yalnızca randevu formu gönderilirken yapılır. */
         this.durum = 'cevrimici';
         this.hazir = true;
         this.yayinla();
@@ -111,6 +109,31 @@ const Veri = {
       this.hazir = true;
       this.yayinla();
     }
+  },
+
+  /** Anonim oturum açar — YALNIZCA randevu gönderilirken çağrılır.
+      Siteyi gezip çıkan ziyaretçiler için hesap oluşmaz.
+      Gizli sekme / depolama kısıtlı cihazlarda LOCAL kalıcılık
+      başarısız olabildiği için SESSION ve NONE de denenir. */
+  async anonimGiris() {
+    if (!this.bulutAyarliMi()) return null;
+    const auth = firebase.auth();
+    if (auth.currentUser) return auth.currentUser;
+
+    // Oturum kalıcı tutulmaz — tek seferlik yazma için yeterli
+    const P = firebase.auth.Auth.Persistence;
+    for (const kalicilik of [P.NONE, P.SESSION, P.LOCAL]) {
+      try {
+        try { await auth.setPersistence(kalicilik); } catch (e) { /* bazı tarayıcılar reddeder */ }
+        const s = await auth.signInAnonymously();
+        this.authHatasi = null;
+        return s.user;
+      } catch (e) {
+        this.authHatasi = e;
+        console.warn('Anonim giriş başarısız (' + kalicilik + '):', e.code || e.message || e);
+      }
+    }
+    return null;
   },
 
   /** Herkese açık düğümler — her biri ayrı ayrı dinlenir.
@@ -309,7 +332,22 @@ const Veri = {
     Object.keys(kayit).forEach(k => { if (kayit[k] === undefined || kayit[k] === '') delete kayit[k]; });
 
     if (this.mod === 'bulut' && this.db) {
+      // Oturum düşmüş olabilir — yazmadan hemen önce tekrar dene
+      if (!firebase.auth().currentUser) {
+        const k = await this.anonimGiris();
+        if (!k) {
+          const hata = new Error('Anonim oturum açılamadı');
+          hata.code = (this.authHatasi && this.authHatasi.code) || 'auth/anonim-basarisiz';
+          throw hata;
+        }
+      }
       await this.db.ref(`${VERI_KOK}/talepler/${id}`).set(kayit);
+
+      // Anonim oturumu hemen kapat — tarayıcıda iz bırakmasın
+      const k2 = firebase.auth().currentUser;
+      if (k2 && k2.isAnonymous) {
+        try { await firebase.auth().signOut(); } catch (e) { /* önemsiz */ }
+      }
     } else {
       this.d.talepler[id] = kayit;
       this.yerelYedekle();

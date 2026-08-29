@@ -386,6 +386,7 @@ const Site = {
 
       <button class="btn btn-ana btn-tam" id="rzGonder" style="height:52px">
         ${ikon('tik','ikon-s')} Randevu talebi gönder</button>
+      <div id="rzHata"></div>
       <p class="mini sonuk-2 ortala" style="margin-top:12px;line-height:1.5">
         Bu bir ön taleptir, tarih henüz kesinleşmez.<br>Onayladıktan sonra sizi arayacağım.</p>`;
   },
@@ -486,6 +487,9 @@ const Site = {
       return;
     }
 
+    const eskiHata = $('#rzHata');
+    if (eskiHata) eskiHata.innerHTML = '';
+
     const btn = $('#rzGonder');
     btn.disabled = true;
     btn.innerHTML = 'Gönderiliyor…';
@@ -513,11 +517,85 @@ const Site = {
 
       this.tesekkurGoster();
     } catch (e) {
-      console.error(e);
+      console.error('Talep gönderilemedi:', e);
       btn.disabled = false;
       btn.innerHTML = `${ikon('tik','ikon-s')} Randevu talebi gönder`;
-      Arayuz.bildir('Gönderilemedi — internet bağlantını kontrol et', 'hata', 5000);
+      this.hataGosterAyrintili(e, {
+        gelinAd: gelin, damatAd: deger('rzDamat'), telefon: tel, email: deger('rzMail'),
+        tarih: this.seciliTarih, saat: deger('rzSaat'), tip: deger('rzTip'),
+        paket: deger('rzPaket'), salon: deger('rzSalon'), not: deger('rzNot')
+      });
     }
+  },
+
+  /** Gönderim başarısızsa: gerçek sebebi göster + WhatsApp yedeği sun */
+  hataGosterAyrintili(e, bilgi) {
+    const kod = String((e && (e.code || e.message)) || '').toLowerCase();
+    let baslik, aciklama;
+
+    if (kod.includes('permission') || kod.includes('denied')) {
+      baslik = 'Talebiniz kaydedilemedi';
+      aciklama = 'Sistemde geçici bir sorun var. Aşağıdaki WhatsApp düğmesiyle bilgilerinizi doğrudan gönderebilirsiniz — hiçbir şey kaybolmaz.';
+    } else if (kod.includes('network') || kod.includes('unavailable') || kod.includes('failed')) {
+      baslik = 'Bağlantı kurulamadı';
+      aciklama = 'İnternet bağlantınızı kontrol edip tekrar deneyin. Ya da WhatsApp\'tan doğrudan yazabilirsiniz.';
+    } else if (kod.includes('auth') || kod.includes('storage')) {
+      baslik = 'Tarayıcı izin vermedi';
+      aciklama = 'Gizli sekmede veya çerezleri kısıtlayan bir tarayıcıda olabilirsiniz. Normal sekmede tekrar deneyin ya da WhatsApp\'tan yazın.';
+    } else {
+      baslik = 'Gönderilemedi';
+      aciklama = 'Beklenmeyen bir sorun oldu. Tekrar deneyin ya da WhatsApp\'tan doğrudan yazın.';
+    }
+
+    const i = Icerik.al();
+    const tel = i.studyo.telefon;
+    const mesaj = [
+      'Merhaba, siteden randevu talebi göndermek istedim ama gönderilemedi. Bilgilerim:',
+      '',
+      `Gelin: ${bilgi.gelinAd || '—'}`,
+      bilgi.damatAd ? `Damat: ${bilgi.damatAd}` : '',
+      `Telefon: ${telYaz(bilgi.telefon)}`,
+      bilgi.email ? `E-posta: ${bilgi.email}` : '',
+      `Tarih: ${bilgi.tarih ? tarihYaz(bilgi.tarih) : '—'}${bilgi.saat ? ' · ' + saatYaz(bilgi.saat) : ''}`,
+      `Organizasyon: ${etkinlikTipi(bilgi.tip).ad}`,
+      bilgi.paket ? `Paket: ${bilgi.paket}` : '',
+      bilgi.salon ? `Mekan: ${bilgi.salon}` : '',
+      bilgi.not ? `Not: ${bilgi.not}` : ''
+    ].filter(Boolean).join('\n');
+
+    const kutu = $('#rzHata');
+    const html = `<div class="uyari uyari-kirmizi" style="margin-top:14px;flex-direction:column;gap:10px">
+        <div style="display:flex;gap:11px;align-items:flex-start">
+          ${ikon('uyari','ikon-s')}
+          <div><b>${kacis(baslik)}</b><br>${kacis(aciklama)}</div>
+        </div>
+        <div class="btn-satir" style="width:100%">
+          ${tel ? `<button class="btn btn-ana" id="rzWa">${ikon('wa','ikon-s')} WhatsApp'tan gönder</button>` : ''}
+          ${i.studyo.telefon ? `<button class="btn btn-hayalet" id="rzAra">${ikon('tel','ikon-s')} Ara</button>` : ''}
+          <button class="btn btn-hayalet" id="rzTekrar">Tekrar dene</button>
+        </div>
+      </div>`;
+
+    if (kutu) kutu.innerHTML = html;
+    else {
+      const alan = document.createElement('div');
+      alan.id = 'rzHata';
+      alan.innerHTML = html;
+      const g = $('#rzGonder');
+      if (g && g.parentElement) g.parentElement.insertBefore(alan, g.nextSibling);
+    }
+
+    const wa = $('#rzWa');
+    if (wa) wa.addEventListener('click', () => ac.wa(tel, mesaj));
+    const ara = $('#rzAra');
+    if (ara) ara.addEventListener('click', () => ac.tel(tel));
+    const tekrar = $('#rzTekrar');
+    if (tekrar) tekrar.addEventListener('click', () => {
+      const h = $('#rzHata'); if (h) h.innerHTML = '';
+      this.talepGonder();
+    });
+
+    kaydir($('#rzHata'), 'center');
   },
 
   hataGoster(mesaj, alanId) {
