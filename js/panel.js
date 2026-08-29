@@ -31,7 +31,7 @@ const Panel = {
       kok.innerHTML = `<div class="sayfa">
         ${Arayuz.bosDurum({
           ikon: 'kamera',
-          bas: 'Kare\'ye hoş geldin',
+          bas: 'Hoş geldin',
           alt: 'Müşterilerini, çekim tarihlerini, kaporayı ve teslimatı tek yerden takip et. İlk müşterini ekleyerek başlayalım.',
           btnMetin: 'İlk müşteriyi ekle', btnId: 'panelIlk'
         })}

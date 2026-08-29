@@ -166,7 +166,7 @@ const Uygulama = {
         Arayuz.ubar({ baslik: 'Ayarlar', sag: '' });
         break;
       default:
-        Arayuz.ubar({ baslik: 'Kare', sag: senkNoktasi });
+        Arayuz.ubar({ baslik: 'Düğün Takvimi', sag: senkNoktasi });
     }
   },
 

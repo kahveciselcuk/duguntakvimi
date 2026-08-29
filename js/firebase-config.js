@@ -29,4 +29,4 @@ const FIREBASE_GIRIS_ZORUNLU = true;
 
 /* Veritabanı kök yolu — birden fazla stüdyo/ekip aynı projede
    çalışacaksa burayı değiştirerek veriyi ayırabilirsin. */
-const VERI_KOK = "kare";
+const VERI_KOK = "duguntakvimi";

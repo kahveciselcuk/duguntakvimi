@@ -1,4 +1,4 @@
-# Kare — Fotoğrafçı Müşteri Takip
+# Düğün Takvimi — Fotoğrafçı Müşteri Takip
 
 Düğün fotoğrafçıları için müşteri, çekim, kapora, borç ve teslimat takip programı.
 iPhone'da ana ekrana eklenip normal bir uygulama gibi tam ekran çalışır.
@@ -45,7 +45,7 @@ Sonra telefondan `http://<bilgisayarın-IP-adresi>:8080` adresine gir.
 cd ~/Desktop/fikir/duguntakvimi
 git init
 git add .
-git commit -m "Kare: ilk sürüm"
+git commit -m "İlk sürüm"
 git branch -M main
 git remote add origin https://github.com/KULLANICI-ADIN/duguntakvimi.git
 git push -u origin main
@@ -90,7 +90,7 @@ Bağlarsan telefon değişse de veriler durur, bilgisayardan da erişirsin.
 ```json
 {
   "rules": {
-    "kare": {
+    "duguntakvimi": {
       ".read":  "auth != null",
       ".write": "auth != null"
     }

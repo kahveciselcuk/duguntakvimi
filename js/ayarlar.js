@@ -128,7 +128,7 @@ const Ayarlar = {
         <div class="mini sonuk-2 ortala" style="margin-top:10px">Bu işlem geri alınamaz. Önce yedek al.</div>
 
         <div class="ortala" style="margin-top:34px;padding-bottom:10px">
-          <div class="serif" style="font-size:19px;color:var(--vurgu)">Kare</div>
+          <div class="serif" style="font-size:19px;color:var(--vurgu)">Düğün Takvimi</div>
           <div class="mini sonuk-2" style="margin-top:4px">Fotoğrafçı müşteri takip · sürüm 1.0</div>
         </div>
       </div>`;
@@ -305,7 +305,7 @@ const Ayarlar = {
         ${adim(6, 'Kuralları kilitle', 'Realtime Database → Rules sekmesine aşağıdaki kuralı yapıştır ve Publish\'e bas.')}
         <div class="kart" style="font-family:ui-monospace,Menlo,monospace;font-size:11.5px;line-height:1.6;white-space:pre;overflow-x:auto">{
   "rules": {
-    "kare": {
+    "duguntakvimi": {
       ".read":  "auth != null",
       ".write": "auth != null"
     }
@@ -319,7 +319,7 @@ const Ayarlar = {
 
     const btn = $('#kuralKopyala');
     if (btn) btn.addEventListener('click', async () => {
-      const ok = await panoyaKopyala('{\n  "rules": {\n    "kare": {\n      ".read": "auth != null",\n      ".write": "auth != null"\n    }\n  }\n}');
+      const ok = await panoyaKopyala('{\n  "rules": {\n    "duguntakvimi": {\n      ".read": "auth != null",\n      ".write": "auth != null"\n    }\n  }\n}');
       Arayuz.bildir(ok ? 'Kopyalandı' : 'Kopyalanamadı', ok ? 'basari' : 'hata');
     });
   }
